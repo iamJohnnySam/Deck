@@ -176,7 +176,8 @@ Each stage is usable, tested, and gets its own plan.
 3. Auto clicker and mouse mover.
 4. Sticky notes: note, checklist, reminder.
 5. GitHub notes.
-6. Public release: installer, updates, browser sign-in, README, licence.
+6. Public release: installer, updates, browser sign-in, README.
+7. Launch: a blog post that gets people to try Deck, with real screenshots, a short demo, the install link and a walkthrough of asking an AI to build an app for it.
 
 ## Testing
 
@@ -186,7 +187,7 @@ Automated tests cover trigger rules, saving and conflicts, manifest checks, per-
 
 Project layout, internal names, animation, icon choice and libraries. No library may need administrator rights at run time.
 
-## To decide before public release
+## To decide
 
-- Licence.
+- Licence. The repository is already public, so this is worth settling early: without one, others may not legally reuse or build on the code.
 - Code signing. Without it, Windows warns people when they install Deck.

@@ -258,4 +258,4 @@ sealed class ToolbarController { void Tick(TimeSpan now); void Toggle(TimeSpan n
 
 ## Left for later stages
 
-The Secret setting type and Remove... for added apps (stage 2), the stop shortcut (stage 3), notes and their 30-day bin (stage 4), the installer (stage 6).
+The Secret setting type and Remove... for added apps (stage 2), the stop shortcut (stage 3), notes and their 30-day bin (stage 4), the installer (stage 6), the launch blog post (stage 7). Keep the screenshots from Tasks 5 and 7 that contain no personal content; the post can use them.
