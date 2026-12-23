@@ -37,7 +37,7 @@ public interface IItemLauncher
 
 public interface IWindowService
 {
-    void OpenSettings(string? page = null);
+    void OpenSettings();
     void OpenAppSettings(string appId);
     void OpenPinSettings(string pinId);
 }

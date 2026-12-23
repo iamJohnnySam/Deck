@@ -1,0 +1,40 @@
+<s:DeckWindow x:Class="Deck.App.Settings.AppSettingsWindow"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:s="clr-namespace:Deck.App.Settings"
+              Title="{Binding Title}" Width="600" Height="640" MinWidth="480" MinHeight="360">
+    <Window.Resources>
+        <ResourceDictionary Source="SettingsStyles.xaml" />
+    </Window.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="28,20">
+            <TextBlock Style="{StaticResource Title}" Text="{Binding Title}" Margin="0,0,0,8" />
+            <TextBlock Style="{StaticResource Error}" Text="{Binding Notice, TargetNullValue=''}" />
+            <HeaderedContentControl Style="{StaticResource Row}" Header="Icon">
+                <StackPanel>
+                    <ListBox Style="{StaticResource IconList}" SelectedItem="{Binding Icon}" />
+                    <Button Content="Use the app's own icon" Command="{Binding UseDefaultIconCommand}" />
+                </StackPanel>
+            </HeaderedContentControl>
+            <HeaderedContentControl Style="{StaticResource Row}" Header="Shortcut" Tag="Opens this app from anywhere. Press Delete to clear.">
+                <StackPanel>
+                    <s:ShortcutBox Shortcut="{Binding Shortcut}" IsOptional="True" Width="180" HorizontalAlignment="Left" AutomationProperties.Name="Shortcut" />
+                    <TextBlock Style="{StaticResource Error}" Margin="0,6,0,0" Text="{Binding ShortcutError, TargetNullValue=''}" />
+                </StackPanel>
+            </HeaderedContentControl>
+            <ItemsControl ItemsSource="{Binding Editors}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <HeaderedContentControl Style="{StaticResource Row}" Header="{Binding Label}" Tag="{Binding Hint}">
+                            <StackPanel>
+                                <ContentControl Focusable="False" Content="{Binding}" ContentTemplateSelector="{StaticResource EditorSelector}" />
+                                <TextBlock Style="{StaticResource Error}" Margin="0,6,0,0" Text="{Binding Error, TargetNullValue=''}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="Reset to defaults" Margin="0,16,0,0" Command="{Binding ResetCommand}" />
+        </StackPanel>
+    </ScrollViewer>
+</s:DeckWindow>

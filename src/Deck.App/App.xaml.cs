@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Threading;
+using Deck.App.Apps;
 using Deck.App.Platform;
+using Deck.App.Settings;
 using Deck.App.Themes;
 using Deck.App.Toolbar;
 using Deck.Core.Apps;
@@ -12,7 +14,6 @@ namespace Deck.App;
 /// <summary>Starts Deck and connects its parts.</summary>
 public sealed partial class App : Application
 {
-    private const string ToggleHotkey = "toolbar";
     private readonly TimeProvider clock = TimeProvider.System;
     private readonly Stack<IDisposable> disposables = [];
     private SyncRunner? sync;
@@ -59,14 +60,18 @@ public sealed partial class App : Application
             appSettings.Reload(report.UpdatedLocally);
         };
 
-        disposables.Push(new ThemeService(this, appearance));
+        var theme = new ThemeService(this, appearance);
+        disposables.Push(theme);
         var monitors = new MonitorService();
         disposables.Push(monitors);
         var hotkeys = new HotkeyService();
         disposables.Push(hotkeys);
 
-        var catalog = new AppCatalog([], machine);
-        var viewModel = new ToolbarViewModel(catalog, appSettings, machine, new ItemLauncher(), new NoWindows());
+        var catalog = new AppCatalog(e.Args.Contains("--sample-app") ? [new SampleApp()] : [], machine);
+        ShortcutManager? shortcuts = null;
+        WindowService? windows = null;
+        windows = new WindowService(CreateWindow);
+        var viewModel = new ToolbarViewModel(catalog, appSettings, machine, new ItemLauncher(), windows);
         var window = new ToolbarWindow(viewModel, appearance);
         var controller = new ToolbarController(monitors, new PointerService(), new FullScreenDetector(), window, machine);
 
@@ -93,21 +98,73 @@ public sealed partial class App : Application
                 controller.KeepOpen = viewModel.KeepOpen;
         };
 
-        var tray = new TrayIcon(Open, () => { }, paused => controller.TriggerPaused = paused, Shutdown);
+        shortcuts = new ShortcutManager(hotkeys, machine, catalog, Toggle, OpenApp);
+        var tray = new TrayIcon(Open, windows.OpenSettings, paused => controller.TriggerPaused = paused, Shutdown);
         disposables.Push(tray);
         instance.OnSignal(() => Dispatcher.BeginInvoke(Open));
 
-        if (!Shortcut.TryParse(machine.Current.ToggleShortcut, out var shortcut) || !hotkeys.TryRegister(ToggleHotkey, shortcut, Toggle))
-            tray.Notify("Deck shortcut unavailable", $"{machine.Current.ToggleShortcut} is used by another program. Choose another in Settings.");
+        if (shortcuts.RegisterAll() is { Count: > 0 } unavailable)
+            tray.Notify("Deck shortcut unavailable", $"{string.Join(", ", unavailable)} is used by another program. Choose another in Settings.");
         if ((machine.DamagedCopyPath ?? appearance.DamagedCopyPath) is { } damaged)
             tray.Notify("Some Deck settings could not be read", $"Defaults are in use. The damaged file was kept as {Path.GetFileName(damaged)}.");
         if (!isTestCopy)
-            StartupService.Apply(machine.Current.StartWithWindows);
+        {
+            var startsWithWindows = machine.Current.StartWithWindows;
+            StartupService.Apply(startsWithWindows);
+            machine.Changed += () =>
+            {
+                if (machine.Current.StartWithWindows != startsWithWindows)
+                    StartupService.Apply(startsWithWindows = machine.Current.StartWithWindows);
+            };
+        }
+
+        var saveFolder = machine.Current.SaveFolder;
+        machine.Changed += () =>
+        {
+            if (machine.Current.SaveFolder == saveFolder)
+                return;
+            saveFolder = machine.Current.SaveFolder;
+            _ = sync.RunAsync();
+        };
 
         var timer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(30) };
         timer.Tick += (_, _) => controller.Tick(Now());
         timer.Start();
         _ = sync.RunAsync();
+
+        void OpenApp(string id)
+        {
+            Open();
+            viewModel.ShowApp(id);
+        }
+
+        DeckWindow CreateWindow(string key)
+        {
+            DeckWindow created = key.Split(':', 2) switch
+            {
+                ["app", var id] => AppWindow(catalog.All.First(a => a.Descriptor.Id == id).Descriptor),
+                ["pin", var id] => new PinSettingsWindow(new(id, machine)),
+                _ => MainWindow(),
+            };
+            void Match() => created.MatchTitleBar(theme.IsDark);
+            Match();
+            theme.Applied += Match;
+            created.Closed += (_, _) => theme.Applied -= Match;
+            return created;
+        }
+
+        AppSettingsWindow AppWindow(AppDescriptor app) => new(new(app, appSettings.For(app), catalog, shortcuts!));
+
+        SettingsWindow MainWindow()
+        {
+            var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root);
+            if (sync.Last is { } last)
+                settings.ShowSync(last);
+            sync.Finished += settings.ShowSync;
+            var created = new SettingsWindow(settings);
+            created.Closed += (_, _) => sync.Finished -= settings.ShowSync;
+            return created;
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -116,12 +173,5 @@ public sealed partial class App : Application
         while (disposables.TryPop(out var item))
             item.Dispose();
         base.OnExit(e);
-    }
-
-    private sealed class NoWindows : IWindowService
-    {
-        public void OpenSettings(string? page = null) { }
-        public void OpenAppSettings(string appId) { }
-        public void OpenPinSettings(string pinId) { }
     }
 }

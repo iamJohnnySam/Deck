@@ -27,6 +27,8 @@ public sealed class ThemeService : IDisposable
         _ => WindowsUsesDark(),
     };
 
+    public event Action? Applied;
+
     public void Dispose() => SystemEvents.UserPreferenceChanged -= OnWindowsChanged;
 
     private void OnWindowsChanged(object sender, UserPreferenceChangedEventArgs e) => application.Dispatcher.BeginInvoke(Apply);
@@ -73,6 +75,8 @@ public sealed class ThemeService : IDisposable
         resources["StripIconSize"] = icon;
         resources["StripGlyphSize"] = Math.Round(icon * 0.83);
         resources["StripButtonSize"] = icon + 16;
+
+        Applied?.Invoke();
 
         void Set(string key, Rgb c)
         {

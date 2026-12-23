@@ -1,0 +1,234 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Deck.App.Platform;
+using Deck.Core.Apps;
+using Deck.Core.Edge;
+using Deck.Core.Pins;
+using Deck.Core.Settings;
+using Deck.Core.Storage;
+
+namespace Deck.App.Settings;
+
+public sealed class MonitorRow(MonitorInfo monitor, int number, LiveSettings<MachineSettings> machine) : ObservableObject
+{
+    public string Name { get; } = $"Monitor {number} ({monitor.Bounds.Width} x {monitor.Bounds.Height}{(monitor.IsPrimary ? ", main" : "")})";
+
+    public bool IsEnabled
+    {
+        get => !machine.Current.DisabledMonitors.Contains(monitor.Id);
+        set
+        {
+            machine.Update(m => m with
+            {
+                DisabledMonitors = value ? [.. m.DisabledMonitors.Where(id => id != monitor.Id)] : [.. m.DisabledMonitors, monitor.Id],
+            });
+            OnPropertyChanged();
+        }
+    }
+}
+
+public sealed partial class AppRow(AppDescriptor app, AppCatalog catalog, IWindowService windows) : ObservableObject
+{
+    public string Id => app.Id;
+    public string Name => app.Name;
+
+    public bool IsOn
+    {
+        get => catalog.StateOf(Id).Enabled;
+        set { catalog.SetEnabled(Id, value); OnPropertyChanged(); }
+    }
+
+    public bool IsShown
+    {
+        get => !catalog.StateOf(Id).Hidden;
+        set { catalog.SetHidden(Id, !value); OnPropertyChanged(); }
+    }
+
+    [RelayCommand]
+    private void OpenSettings() => windows.OpenAppSettings(Id);
+}
+
+public sealed partial class PinRow(PinnedItem pin, LiveSettings<MachineSettings> machine, IWindowService windows)
+{
+    public string Name => pin.Name;
+    public string Target => pin.Target;
+
+    [RelayCommand]
+    private void OpenSettings() => windows.OpenPinSettings(pin.Id);
+
+    [RelayCommand]
+    private void Unpin() => machine.Update(m => m with { Pins = [.. m.Pins.Where(p => p.Id != pin.Id)] });
+}
+
+/// <summary>Deck-wide settings. Every change is saved and applied as it is made.</summary>
+public sealed partial class SettingsViewModel : ObservableObject, IDisposable
+{
+    private readonly LiveSettings<MachineSettings> machine;
+    private readonly LiveSettings<AppearanceSettings> appearance;
+    private readonly ShortcutManager shortcuts;
+    private readonly IWindowService windows;
+    private readonly string? workingCopy;
+
+    public SettingsViewModel(
+        LiveSettings<MachineSettings> machine,
+        LiveSettings<AppearanceSettings> appearance,
+        AppCatalog catalog,
+        ShortcutManager shortcuts,
+        IWindowService windows,
+        IReadOnlyList<MonitorInfo> monitors,
+        string? workingCopy = null)
+    {
+        (this.machine, this.appearance, this.shortcuts, this.windows, this.workingCopy) = (machine, appearance, shortcuts, windows, workingCopy);
+        Monitors = [.. monitors.Select((m, i) => new MonitorRow(m, i + 1, machine))];
+        Apps = [.. catalog.All.Select(a => new AppRow(a.Descriptor, catalog, windows))];
+        machine.Changed += RefreshAll;
+        appearance.Changed += RefreshAll;
+    }
+
+    public static IReadOnlyList<string> AccentPresets { get; } =
+        [AppearanceSettings.DefaultAccent, "#0F8A7E", "#7A5FC8", "#C0436E", "#2B8A55", "#B26A00", "#55595F"];
+
+    public IReadOnlyList<ThemeChoice> Themes { get; } = Enum.GetValues<ThemeChoice>();
+    public IReadOnlyList<Side> Sides { get; } = Enum.GetValues<Side>();
+    public IReadOnlyList<MonitorRow> Monitors { get; }
+    public IReadOnlyList<AppRow> Apps { get; }
+    public bool HasApps => Apps.Count > 0;
+    public IReadOnlyList<PinRow> Pins => [.. machine.Current.Pins.Select(p => new PinRow(p, machine, windows))];
+    public bool HasPins => machine.Current.Pins.Count > 0;
+
+    public ThemeChoice Theme
+    {
+        get => appearance.Current.Theme;
+        set => appearance.Update(a => a with { Theme = value });
+    }
+
+    public string Accent
+    {
+        get => appearance.Current.Accent;
+        set
+        {
+            AccentError = AppearanceSettings.HexColour().IsMatch(value) ? null : "Enter a colour such as #4F7CAC.";
+            if (AccentError is null)
+                appearance.Update(a => a with { Accent = value });
+        }
+    }
+
+    [ObservableProperty]
+    public partial string? AccentError { get; private set; }
+
+    public double OpacityPercent
+    {
+        get => Math.Round(appearance.Current.Opacity * 100);
+        set => appearance.Update(a => a with { Opacity = value / 100 });
+    }
+
+    public int IconSize
+    {
+        get => appearance.Current.IconSize;
+        set => appearance.Update(a => a with { IconSize = value });
+    }
+
+    public Side Side
+    {
+        get => machine.Current.Side;
+        set => machine.Update(m => m with { Side = value });
+    }
+
+    public int DwellMs
+    {
+        get => machine.Current.DwellMs;
+        set => machine.Update(m => m with { DwellMs = value });
+    }
+
+    public int CloseDelayMs
+    {
+        get => machine.Current.CloseDelayMs;
+        set => machine.Update(m => m with { CloseDelayMs = value });
+    }
+
+    public double ZoneStartPercent
+    {
+        get => Math.Round(machine.Current.ZoneStart * 100);
+        set => machine.Update(m => m with { ZoneStart = value / 100 });
+    }
+
+    public double ZoneEndPercent
+    {
+        get => Math.Round(machine.Current.ZoneEnd * 100);
+        set => machine.Update(m => m with { ZoneEnd = value / 100 });
+    }
+
+    public string ToggleShortcut
+    {
+        get => machine.Current.ToggleShortcut;
+        set
+        {
+            ShortcutError = shortcuts.SetToolbar(value);
+            OnPropertyChanged();
+        }
+    }
+
+    [ObservableProperty]
+    public partial string? ShortcutError { get; private set; }
+
+    public bool StartWithWindows
+    {
+        get => machine.Current.StartWithWindows;
+        set => machine.Update(m => m with { StartWithWindows = value });
+    }
+
+    public string SaveFolder
+    {
+        get => machine.Current.SaveFolder;
+        set
+        {
+            if (value.Equals(SaveFolder, StringComparison.OrdinalIgnoreCase))
+                return;
+            var problem = !Path.IsPathFullyQualified(value) ? "Choose a full folder path."
+                : IsInsideWorkingCopy(value) ? "Deck keeps its working copy there. Choose another folder."
+                : null;
+            if (problem is null)
+                machine.Update(m => m with { SaveFolder = value });
+            SaveFolderNote = problem ?? "Your data is being copied here. The old folder is left as it is.";
+            OnPropertyChanged();
+        }
+    }
+
+    [ObservableProperty]
+    public partial string? SaveFolderNote { get; private set; }
+
+    [ObservableProperty]
+    public partial string SyncText { get; private set; } = "Checking this folder...";
+
+    public void ShowSync(SyncReport report)
+    {
+        var text = report.State switch
+        {
+            SyncState.UpToDate => "Everything is saved to this folder.",
+            SyncState.FolderUnavailable => "This folder is not available right now. Changes are kept on this PC and sent when it returns.",
+            _ => $"Some files could not be saved: {report.Error}",
+        };
+        if (report.ConflictCopies.Count > 0)
+            text += $" Two PCs changed the same file, so the other version was kept as {string.Join(", ", report.ConflictCopies.Select(Path.GetFileName))}.";
+        SyncText = text;
+    }
+
+    public void Dispose()
+    {
+        machine.Changed -= RefreshAll;
+        appearance.Changed -= RefreshAll;
+    }
+
+    [RelayCommand]
+    private void ChooseAccent(string colour) => Accent = colour;
+
+    private void RefreshAll() => OnPropertyChanged(string.Empty);
+
+    private bool IsInsideWorkingCopy(string folder)
+    {
+        if (workingCopy is null)
+            return false;
+        var relative = Path.GetRelativePath(workingCopy, folder);
+        return relative == "." || (!relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative));
+    }
+}

@@ -1,0 +1,265 @@
+using Deck.App.Platform;
+using Deck.App.Settings;
+using Deck.Core.Apps;
+using Deck.Core.Edge;
+using Deck.Core.Pins;
+using Deck.Core.Settings;
+using Deck.Core.Storage;
+using Deck.Core.Tests;
+
+namespace Deck.App.Tests;
+
+public sealed class FakeHotkeys : IHotkeyService
+{
+    public HashSet<string> TakenByOthers { get; } = [];
+    public Dictionary<string, (string Keys, Action Action)> Registered { get; } = [];
+
+    public bool TryRegister(string id, Shortcut shortcut, Action action)
+    {
+        var keys = shortcut.ToString();
+        if (TakenByOthers.Contains(keys) || Registered.Any(r => r.Key != id && r.Value.Keys == keys))
+            return false;
+        Registered[id] = (keys, action);
+        return true;
+    }
+
+    public void Unregister(string id) => Registered.Remove(id);
+}
+
+public sealed class SettingsViewModelTests : IDisposable
+{
+    private static readonly MonitorInfo Main = new("one", new(0, 0, 1920, 1080), new(0, 0, 1920, 1032), 1, true);
+    private readonly TempFolder folder = new();
+    private readonly LiveSettings<MachineSettings> machine;
+    private readonly LiveSettings<AppearanceSettings> appearance;
+    private readonly AppSettingsRegistry registry;
+    private readonly FakeHotkeys hotkeys = new();
+    private readonly FakeWindows windows = new();
+    private readonly AppCatalog catalog;
+    private readonly ShortcutManager shortcuts;
+    private readonly List<string> openedByShortcut = [];
+    private readonly FakeApp clock = new("clock");
+
+    public SettingsViewModelTests()
+    {
+        var store = new JsonFileStore(folder["root"], new ManualClock());
+        var data = new JsonFileStore(folder["root/data"], new ManualClock());
+        machine = new(store, "machine.json");
+        machine.Update(m => m with { SaveFolder = folder["old"], Pins = [new("p", "Plan", PinKind.File, @"C:\plan.txt")] });
+        appearance = new(data, "appearance.json");
+        registry = new(data, store);
+        catalog = new([clock, new FakeApp("timer")], machine);
+        shortcuts = new(hotkeys, machine, catalog, () => openedByShortcut.Add("toolbar"), openedByShortcut.Add);
+        shortcuts.RegisterAll();
+    }
+
+    public void Dispose() => folder.Dispose();
+
+    private SettingsViewModel Main_() => new(machine, appearance, catalog, shortcuts, windows, [Main]);
+    private AppSettingsViewModel ForApp() => new(clock.Descriptor, registry.For(clock.Descriptor), catalog, shortcuts);
+
+    [Fact]
+    public void Shortcut_in_use_shows_error_and_keeps_the_old_one()
+    {
+        hotkeys.TakenByOthers.Add("Ctrl+Alt+K");
+        var vm = Main_();
+        vm.ToggleShortcut = "Ctrl+Alt+K";
+        Assert.Equal("Ctrl+Alt+K is already in use. Choose another.", vm.ShortcutError);
+        Assert.Equal("Ctrl+Alt+D", vm.ToggleShortcut);
+        Assert.Equal("Ctrl+Alt+D", hotkeys.Registered["toolbar"].Keys);
+        Assert.Equal("Ctrl+Alt+D", machine.Current.ToggleShortcut);
+
+        vm.ToggleShortcut = "Win+Shift+K";
+        Assert.Null(vm.ShortcutError);
+        Assert.Equal("Win+Shift+K", machine.Current.ToggleShortcut);
+        hotkeys.Registered["toolbar"].Action();
+        Assert.Equal(["toolbar"], openedByShortcut);
+    }
+
+    [Fact]
+    public async Task Changing_save_folder_copies_data_and_never_deletes_the_old_folder()
+    {
+        var sync = new SaveFolderSync(folder["root/data"], folder["root/baseline.json"], new ManualClock());
+        appearance.Update(a => a with { IconSize = 30 });
+        await sync.SyncAsync(machine.Current.SaveFolder);
+
+        var vm = Main_();
+        vm.SaveFolder = folder["new"];
+        await sync.SyncAsync(machine.Current.SaveFolder);
+        Assert.True(folder.Has("old/appearance.json"));
+        Assert.Equal(folder.Read("old/appearance.json"), folder.Read("new/appearance.json"));
+        Assert.Equal("Your data is being copied here. The old folder is left as it is.", vm.SaveFolderNote);
+    }
+
+    [Theory]
+    [InlineData("Deck")]
+    [InlineData("")]
+    public void Unusable_save_folder_is_refused(string value)
+    {
+        var vm = Main_();
+        vm.SaveFolder = value;
+        Assert.Equal(folder["old"], machine.Current.SaveFolder);
+        Assert.Equal("Choose a full folder path.", vm.SaveFolderNote);
+    }
+
+    [Fact]
+    public void Save_folder_cannot_be_inside_the_working_copy()
+    {
+        var vm = new SettingsViewModel(machine, appearance, catalog, shortcuts, windows, [Main], folder["root"]);
+        vm.SaveFolder = folder["root/data"];
+        Assert.Equal(folder["old"], machine.Current.SaveFolder);
+        Assert.Equal("Deck keeps its working copy there. Choose another folder.", vm.SaveFolderNote);
+    }
+
+    [Theory]
+    [InlineData(SyncState.UpToDate, "Everything is saved to this folder.")]
+    [InlineData(SyncState.FolderUnavailable, "This folder is not available right now. Changes are kept on this PC and sent when it returns.")]
+    [InlineData(SyncState.Failed, "Some files could not be saved: disk full")]
+    public void Sync_state_is_explained(SyncState state, string text)
+    {
+        var vm = Main_();
+        vm.ShowSync(new(state, [], [], state == SyncState.Failed ? "disk full" : null));
+        Assert.Equal(text, vm.SyncText);
+    }
+
+    [Fact]
+    public void Conflicts_are_reported()
+    {
+        var vm = Main_();
+        vm.ShowSync(new(SyncState.UpToDate, [], [@"X:\a.conflict-1.json"], null));
+        Assert.Equal("Everything is saved to this folder. Two PCs changed the same file, so the other version was kept as a.conflict-1.json.", vm.SyncText);
+    }
+
+    [Fact]
+    public void Changes_apply_immediately()
+    {
+        var vm = Main_();
+        vm.Side = Side.Right;
+        vm.DwellMs = 400;
+        vm.ZoneStartPercent = 25;
+        vm.Theme = ThemeChoice.Dark;
+        vm.Accent = "#0F8A7E";
+        vm.Monitors[0].IsEnabled = false;
+        Assert.Equal((Side.Right, 400, 0.25), (machine.Current.Side, machine.Current.DwellMs, machine.Current.ZoneStart));
+        Assert.Equal((ThemeChoice.Dark, "#0F8A7E"), (appearance.Current.Theme, appearance.Current.Accent));
+        Assert.Equal(["one"], machine.Current.DisabledMonitors);
+    }
+
+    [Fact]
+    public void Unusable_accent_is_explained_and_not_saved()
+    {
+        var vm = Main_();
+        vm.Accent = "blue";
+        Assert.Equal("Enter a colour such as #4F7CAC.", vm.AccentError);
+        Assert.Equal("#4F7CAC", appearance.Current.Accent);
+    }
+
+    [Fact]
+    public void Hidden_app_can_be_restored_from_the_Apps_page()
+    {
+        catalog.SetHidden("clock", true);
+        var row = Main_().Apps.First(a => a.Id == "clock");
+        Assert.False(row.IsShown);
+        row.IsShown = true;
+        Assert.Contains(catalog.Visible, a => a.Descriptor.Id == "clock");
+        row.OpenSettingsCommand.Execute(null);
+        Assert.Equal(["app:clock"], windows.Opened);
+    }
+
+    [Fact]
+    public void Each_setting_type_gets_its_editor_and_starts_with_its_value()
+    {
+        var editor = Assert.Single(ForApp().Editors);
+        Assert.Equal((SettingType.Number, "Size", "5"), (editor.Type, editor.Label, editor.Text));
+    }
+
+    [Fact]
+    public void Invalid_value_shows_its_message_and_is_not_saved()
+    {
+        var editor = ForApp().Editors[0];
+        editor.Text = "50";
+        Assert.Equal("Enter a number from 1 to 10.", editor.Error);
+        Assert.Equal(5, registry.For(clock.Descriptor).Get<int>("size"));
+        editor.Text = "7";
+        Assert.Null(editor.Error);
+        Assert.Equal(7, registry.For(clock.Descriptor).Get<int>("size"));
+    }
+
+    [Fact]
+    public void Reset_restores_values_icon_and_shortcut()
+    {
+        var vm = ForApp();
+        vm.Editors[0].Text = "7";
+        vm.Icon = "\uE8A5";
+        vm.Shortcut = "Ctrl+Alt+J";
+        Assert.Equal("\uE8A5", catalog.StateOf("clock").Icon);
+        vm.ResetCommand.Execute(null);
+        Assert.Equal(("5", null, ""), (vm.Editors[0].Text, vm.Icon, vm.Shortcut));
+        Assert.Null(catalog.StateOf("clock").Shortcut);
+        Assert.DoesNotContain("app:clock", hotkeys.Registered.Keys);
+    }
+
+    [Fact]
+    public void App_shortcut_opens_that_app_only_while_it_is_on()
+    {
+        var vm = ForApp();
+        vm.Shortcut = "Ctrl+Alt+J";
+        hotkeys.Registered["app:clock"].Action();
+        Assert.Equal(["clock"], openedByShortcut);
+        catalog.SetEnabled("clock", false);
+        Assert.DoesNotContain("app:clock", hotkeys.Registered.Keys);
+        catalog.SetEnabled("clock", true);
+        Assert.Contains("app:clock", hotkeys.Registered.Keys);
+    }
+
+    [Fact]
+    public void App_shortcut_cannot_repeat_the_toolbar_shortcut()
+    {
+        var vm = ForApp();
+        vm.Shortcut = "Ctrl+Alt+D";
+        Assert.Equal("Ctrl+Alt+D is already in use. Choose another.", vm.ShortcutError);
+        Assert.Equal("", vm.Shortcut);
+    }
+
+    [Fact]
+    public void Pin_settings_are_saved_and_checked()
+    {
+        var vm = new PinSettingsViewModel("p", machine);
+        vm.Name = "My plan";
+        vm.Arguments = "/x";
+        vm.Name = "  ";
+        Assert.Equal("Enter a name.", vm.Error);
+        vm.Target = "javascript:1";
+        Assert.NotNull(vm.Error);
+        var pin = Assert.Single(machine.Current.Pins);
+        Assert.Equal(("My plan", "/x", @"C:\plan.txt"), (pin.Name, pin.Arguments, pin.Target));
+        vm.Target = "https://example.com";
+        Assert.Null(vm.Error);
+        Assert.Equal(PinKind.Link, machine.Current.Pins[0].Kind);
+        Assert.Equal("My plan", machine.Current.Pins[0].Name);
+    }
+
+    [Fact]
+    public void Opening_settings_twice_for_one_app_reuses_the_window()
+    {
+        var made = new List<FakeWindow>();
+        var service = new WindowService(key => { made.Add(new(key)); return made[^1]; });
+        service.OpenAppSettings("clock");
+        service.OpenAppSettings("clock");
+        service.OpenAppSettings("timer");
+        Assert.Equal(["app:clock", "app:timer"], made.Select(w => w.Key));
+        Assert.Equal(2, made[0].Shown);
+        made[0].Close();
+        service.OpenAppSettings("clock");
+        Assert.Equal(3, made.Count);
+    }
+
+    private sealed class FakeWindow(string key) : IDeckWindow
+    {
+        public string Key => key;
+        public int Shown { get; private set; }
+        public event EventHandler? Closed;
+        public void ShowInFront() => Shown++;
+        public void Close() => Closed?.Invoke(this, EventArgs.Empty);
+    }
+}

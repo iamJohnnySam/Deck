@@ -174,7 +174,8 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [RelayCommand]
     private void OpenSettings() => windows.OpenSettings();
 
-    private void ShowApp(string id)
+    /// <summary>Opens an app, leaving it open if it already is.</summary>
+    public void ShowApp(string id)
     {
         if (selectedApp != id || Panel is null)
             ActivateApp(id);

@@ -20,7 +20,7 @@ public sealed class FakeApp(string id, Func<object>? panel = null) : IDeckApp
 public sealed class FakeWindows : IWindowService
 {
     public List<string> Opened { get; } = [];
-    public void OpenSettings(string? page = null) => Opened.Add($"settings:{page}");
+    public void OpenSettings() => Opened.Add("settings");
     public void OpenAppSettings(string appId) => Opened.Add($"app:{appId}");
     public void OpenPinSettings(string pinId) => Opened.Add($"pin:{pinId}");
 }

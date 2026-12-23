@@ -1,0 +1,113 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:s="clr-namespace:Deck.App.Settings">
+    <s:EditorTemplateSelector x:Key="EditorSelector" />
+
+    <!-- A settings row: Header is the label, Tag an optional hint, Content the control. -->
+    <Style x:Key="Row" TargetType="HeaderedContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Border Padding="0,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="190" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource Label}" Text="{TemplateBinding Header}" />
+                                <TextBlock x:Name="Hint" Style="{StaticResource Hint}" Margin="0,2,0,0" Text="{TemplateBinding Tag}" />
+                            </StackPanel>
+                            <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Tag" Value="{x:Null}">
+                            <Setter TargetName="Hint" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="IconList" TargetType="ListBox">
+        <Setter Property="ItemsSource" Value="{x:Static s:IconChoices.All}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="AutomationProperties.Name" Value="Icon" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Border x:Name="Fill" Width="32" Height="32" Margin="0,0,4,4" CornerRadius="6" Background="Transparent" BorderThickness="2" BorderBrush="Transparent">
+                                    <TextBlock Text="{Binding}" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource Ink}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Fill" Property="Background" Value="{DynamicResource Sunken}" />
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Fill" Property="Background" Value="{DynamicResource AccentSoft}" />
+                                    </Trigger>
+                                    <MultiTrigger>
+                                        <MultiTrigger.Conditions>
+                                            <Condition Property="IsSelected" Value="True" />
+                                        </MultiTrigger.Conditions>
+                                        <Setter TargetName="Fill" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                    </MultiTrigger>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="Fill" Property="BorderBrush" Value="{DynamicResource Ink}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <DataTemplate x:Key="Editor.Text">
+        <TextBox Text="{Binding Text, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{Binding Label}" />
+    </DataTemplate>
+    <DataTemplate x:Key="Editor.Number">
+        <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=300}" Width="120" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Label}" />
+    </DataTemplate>
+    <DataTemplate x:Key="Editor.Toggle">
+        <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Label}" />
+    </DataTemplate>
+    <DataTemplate x:Key="Editor.Choice">
+        <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Text}" MinWidth="160" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Label}" />
+    </DataTemplate>
+    <DataTemplate x:Key="Editor.Colour">
+        <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=300}" Width="120" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Label}" />
+    </DataTemplate>
+    <DataTemplate x:Key="Editor.Shortcut">
+        <s:ShortcutBox Shortcut="{Binding Text}" IsOptional="True" Width="180" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Label}" />
+    </DataTemplate>
+    <DataTemplate x:Key="Editor.File">
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Browse..." Command="{x:Static s:Browse.File}" CommandParameter="{Binding}" />
+            <TextBox Text="{Binding Text, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{Binding Label}" />
+        </DockPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="Editor.Folder">
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Browse..." Command="{x:Static s:Browse.Folder}" CommandParameter="{Binding}" />
+            <TextBox Text="{Binding Text, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{Binding Label}" />
+        </DockPanel>
+    </DataTemplate>
+</ResourceDictionary>
