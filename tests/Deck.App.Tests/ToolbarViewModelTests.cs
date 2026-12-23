@@ -1,0 +1,156 @@
+using Deck.App.Platform;
+using Deck.App.Toolbar;
+using Deck.Core.Apps;
+using Deck.Core.Pins;
+using Deck.Core.Settings;
+using Deck.Core.Storage;
+using Deck.Core.Tests;
+
+namespace Deck.App.Tests;
+
+public sealed class FakeApp(string id, Func<object>? panel = null) : IDeckApp
+{
+    public List<string> Invoked { get; } = [];
+    public AppDescriptor Descriptor { get; } = new(id, id.ToUpperInvariant(), AppKind.BuiltIn, "\uE700", [new("go", "Go")],
+        [new("size", "Size", SettingType.Number, SettingDefinition.Json(5), 1, 10)]);
+    public object CreatePanel(AppSettings settings) => panel?.Invoke() ?? $"panel of {id}";
+    public void Invoke(string actionId) => Invoked.Add(actionId);
+}
+
+public sealed class FakeWindows : IWindowService
+{
+    public List<string> Opened { get; } = [];
+    public void OpenSettings(string? page = null) => Opened.Add($"settings:{page}");
+    public void OpenAppSettings(string appId) => Opened.Add($"app:{appId}");
+    public void OpenPinSettings(string pinId) => Opened.Add($"pin:{pinId}");
+}
+
+public sealed class ToolbarViewModelTests : IDisposable
+{
+    private readonly TempFolder folder = new();
+    private readonly LiveSettings<MachineSettings> machine;
+    private readonly FakeLauncher launcher = new();
+    private readonly FakeWindows windows = new();
+    private readonly FakeApp clock = new("clock");
+    private readonly AppCatalog catalog;
+    private readonly ToolbarViewModel vm;
+    private int closeRequests;
+
+    public ToolbarViewModelTests()
+    {
+        var store = new JsonFileStore(folder.Path, new ManualClock());
+        machine = new(store, "machine.json");
+        folder.Write("tool.exe", "x");
+        folder.Write("plan.txt", "x");
+        machine.Update(m => m with { Pins = [Pin("p1", "tool.exe"), Pin("p2", "plan.txt")] });
+        catalog = new([clock, new FakeApp("broken", () => throw new InvalidOperationException("no luck"))], machine);
+        vm = new(catalog, new AppSettingsRegistry(store, store), machine, launcher, windows);
+        vm.CloseRequested += () => closeRequests++;
+    }
+
+    public void Dispose() => folder.Dispose();
+
+    private PinnedItem Pin(string id, string file) => new(id, file, PinKind.File, folder[file]);
+
+    private void Choose(StripItem item, MenuCommand command) => vm.RunMenu(item, item.Menu.First(m => m.Command == command));
+
+    private sealed class FakeLauncher : IItemLauncher
+    {
+        public string? Error { get; set; }
+        public List<string> Opened { get; } = [];
+        public string? Open(PinnedItem pin) { Opened.Add(pin.Id); return Error; }
+        public string? OpenLocation(PinnedItem pin) { Opened.Add($"location:{pin.Id}"); return Error; }
+    }
+
+    [Fact]
+    public void Shows_visible_apps_and_pins()
+    {
+        Assert.Equal(["CLOCK", "BROKEN"], vm.Apps.Select(a => a.Name));
+        Assert.Equal(["p1", "p2"], vm.Pins.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void Opening_an_app_shows_its_panel_and_opening_it_again_closes_it()
+    {
+        vm.ActivateApp("clock");
+        Assert.Equal(("panel of clock", "CLOCK"), (vm.Panel, vm.PanelTitle));
+        vm.ActivateApp("clock");
+        Assert.Null(vm.Panel);
+    }
+
+    [Fact]
+    public void An_app_that_fails_shows_a_message_instead_of_crashing()
+    {
+        vm.ActivateApp("broken");
+        Assert.Null(vm.Panel);
+        Assert.Equal("BROKEN could not open: no luck", vm.Message);
+    }
+
+    [Fact]
+    public void Opening_a_pin_asks_the_toolbar_to_close_unless_it_failed()
+    {
+        vm.ActivatePin("p1");
+        Assert.Equal(["p1"], launcher.Opened);
+        Assert.Equal(1, closeRequests);
+
+        launcher.Error = "Not allowed.";
+        vm.ActivatePin("p2");
+        Assert.Equal("Not allowed.", vm.Message);
+        Assert.Equal(1, closeRequests);
+    }
+
+    [Fact]
+    public void App_menu_commands_work()
+    {
+        var item = vm.Apps[0];
+        Choose(item, MenuCommand.Action);
+        Assert.Equal(["go"], clock.Invoked);
+        Choose(item, MenuCommand.Settings);
+        Assert.Equal(["app:clock"], windows.Opened);
+        Choose(item, MenuCommand.Open);
+        Assert.NotNull(vm.Panel);
+        Choose(item, MenuCommand.Hide);
+        Assert.Equal(["broken"], vm.Apps.Select(a => a.Id));
+        Assert.Null(vm.Panel);
+        Choose(vm.Apps[0], MenuCommand.TurnOff);
+        Assert.Empty(vm.Apps);
+        Assert.False(catalog.StateOf("broken").Enabled);
+    }
+
+    [Fact]
+    public void Pin_menu_commands_work()
+    {
+        var item = vm.Pins[0];
+        Choose(item, MenuCommand.OpenLocation);
+        Assert.Equal(["location:p1"], launcher.Opened);
+        Choose(item, MenuCommand.Settings);
+        Assert.Equal(["pin:p1"], windows.Opened);
+        Choose(item, MenuCommand.Unpin);
+        Assert.Equal(["p2"], vm.Pins.Select(p => p.Id));
+        Assert.Equal("p2", Assert.Single(machine.Current.Pins).Id);
+    }
+
+    [Fact]
+    public void Adding_and_moving_pins_is_saved()
+    {
+        Assert.True(vm.AddPin("https://example.com"));
+        Assert.Equal(3, machine.Current.Pins.Count);
+        Assert.False(vm.AddPin("https://example.com"));
+        Assert.Equal("example.com is already pinned.", vm.Message);
+        vm.MovePin("p1", 2);
+        Assert.Equal(["p2", "example.com", "tool.exe"], machine.Current.Pins.Select(p => p.Id.StartsWith('p') && p.Id != "p1" ? p.Id : p.Name));
+        Assert.Equal("p1", vm.Pins[2].Id);
+    }
+
+    [Fact]
+    public async Task Missing_pins_are_marked_and_kept()
+    {
+        File.Delete(folder["tool.exe"]);
+        await vm.CheckPinsAsync();
+        Assert.Equal([true, false], vm.Pins.Select(p => p.IsMissing));
+        vm.ActivatePin("p1");
+        Assert.Empty(launcher.Opened);
+        Assert.Equal("tool.exe was not found. It may have been moved or deleted.", vm.Message);
+        Assert.Equal(2, vm.Pins.Count);
+    }
+}

@@ -1,0 +1,123 @@
+<Window x:Class="Deck.App.Toolbar.ToolbarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:toolbar="clr-namespace:Deck.App.Toolbar"
+        Title="Deck" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" ShowActivated="False" Topmost="True" UseLayoutRounding="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13.5">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="ShowWhen" />
+        <DataTemplate x:Key="StripItemTemplate" DataType="{x:Type toolbar:StripItem}">
+            <Button Click="OnItemClick" ContextMenuOpening="OnItemMenu" ToolTip="{Binding Tip}"
+                    PreviewMouseLeftButtonDown="OnItemPressed" PreviewMouseMove="OnItemDragged">
+                <!-- An empty menu makes Windows raise ContextMenuOpening for right-click, the Menu key and Shift+F10. -->
+                <Button.ContextMenu>
+                    <ContextMenu />
+                </Button.ContextMenu>
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource StripButton}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="Tag" Value="Selected" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                <Setter Property="Opacity" Value="0.4" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+                <Grid>
+                    <TextBlock Text="{Binding Glyph}" />
+                    <!-- Stands in while an icon loads, and for a target that no longer exists. -->
+                    <TextBlock Text="&#xE7C3;">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Glyph}" Value="{x:Null}" />
+                                            <Condition Binding="{Binding Source, ElementName=OwnIcon}" Value="{x:Null}" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <toolbar:PinIcon x:Name="OwnIcon" Width="{DynamicResource StripIconSize}" Height="{DynamicResource StripIconSize}"
+                                     RenderOptions.BitmapScalingMode="HighQuality">
+                        <toolbar:PinIcon.Style>
+                            <Style TargetType="toolbar:PinIcon">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Glyph}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Setter Property="Target" Value="{Binding Pin.Target}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </toolbar:PinIcon.Style>
+                    </toolbar:PinIcon>
+                </Grid>
+            </Button>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid ClipToBounds="True">
+        <DockPanel x:Name="Slider">
+            <DockPanel.RenderTransform>
+                <TranslateTransform x:Name="Slide" />
+            </DockPanel.RenderTransform>
+
+            <Border x:Name="Strip" DockPanel.Dock="Left" Padding="8" Background="{DynamicResource Side}"
+                    AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
+                <DockPanel KeyboardNavigation.DirectionalNavigation="Cycle">
+                    <ToggleButton DockPanel.Dock="Top" Style="{StaticResource StripToggle}" ToolTip="Keep open"
+                                  IsChecked="{Binding KeepOpen}" Content="&#xE718;" />
+                    <Rectangle DockPanel.Dock="Top" Height="1" Margin="6" Fill="{DynamicResource SideLine}" />
+                    <Button DockPanel.Dock="Bottom" Style="{StaticResource StripButton}" ToolTip="Settings"
+                            Command="{Binding OpenSettingsCommand}" Content="&#xE713;" />
+                    <Rectangle DockPanel.Dock="Bottom" Height="1" Margin="6" Fill="{DynamicResource SideLine}" />
+                    <ScrollViewer VerticalScrollBarVisibility="Hidden" Focusable="False">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource StripItemTemplate}" Focusable="False" />
+                            <Rectangle Height="1" Margin="6" Fill="{DynamicResource SideLine}"
+                                       Visibility="{Binding Apps.Count, Converter={x:Static toolbar:VisibleWhenAny.Instance}}" />
+                            <ItemsControl x:Name="PinItems" ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource StripItemTemplate}" Focusable="False" />
+                            <Button Style="{StaticResource StripButton}" ToolTip="Pin an item"
+                                    Command="{Binding ShowAddPinCommand}" Content="&#xE710;" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <Border x:Name="PanelHost" Background="{DynamicResource Panel}" Visibility="{Binding IsPanelOpen, Converter={StaticResource ShowWhen}}">
+                <DockPanel Margin="20,16">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button DockPanel.Dock="Right" Command="{Binding ClosePanelCommand}" ToolTip="Close panel" AutomationProperties.Name="Close panel"
+                                FontFamily="{StaticResource IconFont}" FontSize="11" Padding="9" Background="Transparent" BorderThickness="0" Content="&#xE8BB;" />
+                        <TextBlock Style="{StaticResource Title}" VerticalAlignment="Center" Text="{Binding PanelTitle}" />
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Error}" FontSize="13" Margin="0,0,0,12" Text="{Binding Message, TargetNullValue=''}" />
+                    <StackPanel DockPanel.Dock="Top" Visibility="{Binding IsAddingPin, Converter={StaticResource ShowWhen}}">
+                        <TextBlock Style="{StaticResource Label}" Text="Path or web address" Margin="0,0,0,6" />
+                        <TextBox x:Name="NewPinBox" Text="{Binding NewPin, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Path or web address">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding ConfirmNewPinCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <WrapPanel Margin="0,10,0,0">
+                            <Button Content="Choose file..." Click="OnChooseFile" Margin="0,0,8,8" />
+                            <Button Content="Choose folder..." Click="OnChooseFolder" Margin="0,0,8,8" />
+                            <Button Content="Pin" Style="{DynamicResource AccentButtonStyle}" Command="{Binding ConfirmNewPinCommand}" Margin="0,0,0,8" MinWidth="64" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                   Text="You can also turn on Keep open and drag programs, files, folders or links onto the strip." />
+                    </StackPanel>
+                    <ContentPresenter Content="{Binding Panel}" />
+                </DockPanel>
+            </Border>
+        </DockPanel>
+    </Grid>
+</Window>
