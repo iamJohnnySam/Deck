@@ -1,0 +1,35 @@
+using System.Text.RegularExpressions;
+
+namespace Deck.Core.Apps;
+
+public enum AppKind { BuiltIn, Panel, Window }
+
+public sealed record AppAction(string Id, string Label);
+
+public sealed partial record AppDescriptor(
+    string Id,
+    string Name,
+    AppKind Kind,
+    string Icon,
+    IReadOnlyList<AppAction> Actions,
+    IReadOnlyList<SettingDefinition> Settings)
+{
+    /// <summary>Ids become folder names, so they are limited to names that are safe on disk.</summary>
+    public static bool IsValidId(string id) => id.Length <= 64 && SafeId().IsMatch(id) && !ReservedName().IsMatch(id);
+
+    [GeneratedRegex(@"\A[a-z0-9]+([.-][a-z0-9]+)*\z")]
+    private static partial Regex SafeId();
+
+    [GeneratedRegex(@"\A(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|\z)")]
+    private static partial Regex ReservedName();
+}
+
+public interface IDeckApp
+{
+    AppDescriptor Descriptor { get; }
+
+    /// <summary>Creates the view shown in the toolbar panel.</summary>
+    object CreatePanel(AppSettings settings);
+
+    void Invoke(string actionId);
+}

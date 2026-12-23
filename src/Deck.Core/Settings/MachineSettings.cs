@@ -11,6 +11,7 @@ public sealed record AppState
     public bool Hidden { get; init; }
     public int Order { get; init; }
     public string? Shortcut { get; init; }
+    public string? Icon { get; init; }
 }
 
 /// <summary>Choices that belong to this PC only. Unusable values are corrected as they are set.</summary>
