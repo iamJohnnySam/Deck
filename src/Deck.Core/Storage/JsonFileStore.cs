@@ -1,0 +1,65 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Deck.Core.Storage;
+
+public sealed record LoadResult<T>(T Value, string? DamagedCopyPath);
+
+/// <summary>Reads and writes JSON files under one folder without ever leaving a half-written file.</summary>
+public sealed class JsonFileStore(string root, TimeProvider clock)
+{
+    public const string DamagedMarker = ".damaged-";
+
+    public static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private readonly Lock gate = new();
+
+    /// <summary>Raised after a save, with the relative path.</summary>
+    public event Action<string>? Saved;
+
+    /// <summary>A missing file gives defaults. A damaged one is set aside, never overwritten.</summary>
+    public LoadResult<T> Load<T>(string relativePath) where T : new()
+    {
+        var path = Path.Combine(root, relativePath);
+        lock (gate)
+        {
+            if (!File.Exists(path))
+                return new(new T(), null);
+
+            try
+            {
+                if (JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options) is { } value)
+                    return new(value, null);
+            }
+            catch (JsonException)
+            {
+            }
+
+            return new(new T(), SetAside(path));
+        }
+    }
+
+    public void Save<T>(string relativePath, T value)
+    {
+        lock (gate)
+            AtomicFile.Write(Path.Combine(root, relativePath), JsonSerializer.SerializeToUtf8Bytes(value, Options));
+        Saved?.Invoke(relativePath);
+    }
+
+    private string SetAside(string path)
+    {
+        var stem = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path));
+        var stamp = clock.GetLocalNow().ToString("yyyyMMdd-HHmmss");
+        var copy = $"{stem}{DamagedMarker}{stamp}.json";
+        for (var i = 2; File.Exists(copy); i++)
+            copy = $"{stem}{DamagedMarker}{stamp}-{i}.json";
+        File.Move(path, copy);
+        return copy;
+    }
+}
