@@ -86,7 +86,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     }
 
     public static IReadOnlyList<string> AccentPresets { get; } =
-        [AppearanceSettings.DefaultAccent, "#0F8A7E", "#7A5FC8", "#C0436E", "#2B8A55", "#B26A00", "#55595F"];
+        [AppearanceSettings.DefaultAccent, "#D4202E", "#0F8A7E", "#7A5FC8", "#C0436E", "#2B8A55", "#B26A00", "#55595F"];
 
     public IReadOnlyList<ThemeChoice> Themes { get; } = Enum.GetValues<ThemeChoice>();
     public IReadOnlyList<Side> Sides { get; } = Enum.GetValues<Side>();
@@ -100,6 +100,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     {
         get => appearance.Current.Theme;
         set => appearance.Update(a => a with { Theme = value });
+    }
+
+    public IReadOnlyList<ColourTheme> ColourThemes => ColourTheme.All;
+
+    public ColourTheme ColourTheme
+    {
+        get => ColourTheme.Find(appearance.Current.ColourTheme);
+        set => appearance.Update(a => a with { ColourTheme = value.Id, Accent = value.Accent });
     }
 
     public string Accent

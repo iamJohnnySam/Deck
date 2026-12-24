@@ -5,29 +5,29 @@
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Rectangle Margin="1" RadiusX="7" RadiusY="7" Stroke="{DynamicResource Accent}" StrokeThickness="2" />
+                    <Rectangle Margin="1" RadiusX="7" RadiusY="7" Stroke="{DynamicResource StripInk}" StrokeThickness="2" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
 
     <ControlTemplate x:Key="StripTemplate" TargetType="ButtonBase">
-        <Border x:Name="Fill" Background="Transparent" CornerRadius="6">
+        <Border x:Name="Fill" Background="{DynamicResource StripRest}" CornerRadius="6">
             <Grid>
                 <Rectangle x:Name="Bar" Width="3" Margin="0,8" HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5"
-                           Fill="{DynamicResource Accent}" Visibility="Collapsed" />
+                           Fill="{DynamicResource StripAccent}" Visibility="Collapsed" />
                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Grid>
         </Border>
         <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SideHover}" />
+                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource StripHover}" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SideActive}" />
+                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource StripActive}" />
             </Trigger>
             <Trigger Property="Tag" Value="Selected">
-                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SideActive}" />
+                <Setter TargetName="Fill" Property="Background" Value="{DynamicResource StripActive}" />
                 <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
             </Trigger>
         </ControlTemplate.Triggers>
@@ -38,7 +38,7 @@
         <Setter Property="Width" Value="{DynamicResource StripButtonSize}" />
         <Setter Property="Height" Value="{DynamicResource StripButtonSize}" />
         <Setter Property="Margin" Value="0,2" />
-        <Setter Property="Foreground" Value="{DynamicResource SideInk}" />
+        <Setter Property="Foreground" Value="{DynamicResource StripInk}" />
         <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
         <Setter Property="FontSize" Value="{DynamicResource StripGlyphSize}" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource StripFocus}" />

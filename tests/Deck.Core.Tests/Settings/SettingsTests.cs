@@ -41,7 +41,7 @@ public sealed class SettingsTests : IDisposable
 
     [Theory]
     [InlineData("#12abEF", "#12abEF")]
-    [InlineData("red; drop", "#4F7CAC")]
+    [InlineData("red; drop", AppearanceSettings.DefaultAccent)]
     public void Accent_must_be_a_hex_colour(string input, string expected) =>
         Assert.Equal(expected, Load<AppearanceSettings>($$"""{ "accent": "{{input}}" }""").Accent);
 

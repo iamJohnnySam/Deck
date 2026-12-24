@@ -16,7 +16,7 @@ public sealed class JsonFileStoreTests : IDisposable
     public void Missing_file_gives_defaults_and_writes_nothing()
     {
         var result = store.Load<MachineSettings>("machine.json");
-        Assert.Equal(250, result.Value.DwellMs);
+        Assert.Equal(400, result.Value.DwellMs);
         Assert.Null(result.DamagedCopyPath);
         Assert.Empty(Directory.GetFileSystemEntries(folder.Path));
     }
@@ -48,7 +48,7 @@ public sealed class JsonFileStoreTests : IDisposable
     {
         folder.Write("machine.json", content);
         var result = store.Load<MachineSettings>("machine.json");
-        Assert.Equal(250, result.Value.DwellMs);
+        Assert.Equal(400, result.Value.DwellMs);
         Assert.NotNull(result.DamagedCopyPath);
         Assert.Equal(content, File.ReadAllText(result.DamagedCopyPath));
     }

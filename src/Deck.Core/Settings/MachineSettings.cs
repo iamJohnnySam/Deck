@@ -23,8 +23,8 @@ public sealed record MachineSettings
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Deck");
 
     public string SaveFolder { get; init => field = string.IsNullOrWhiteSpace(value) ? DefaultSaveFolder : value; } = DefaultSaveFolder;
-    public Side Side { get; init; } = Side.Left;
-    public int DwellMs { get; init => field = Math.Clamp(value, 50, 2000); } = 250;
+    public Side Side { get; init; } = Side.Right;
+    public int DwellMs { get; init => field = Math.Clamp(value, 50, 2000); } = 400;
     public int CloseDelayMs { get; init => field = Math.Clamp(value, 100, 5000); } = 400;
     public double ZoneStart { get; init => field = Math.Clamp(value, 0, 1); }
     public double ZoneEnd { get; init => field = Math.Clamp(value, 0, 1); } = 1;

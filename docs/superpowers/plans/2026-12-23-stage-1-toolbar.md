@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Default side left; edge band 2 pixels; rest time 250 ms; no mouse button held; close delay 400 ms.
+- Default side right; edge band 2 pixels; rest time 400 ms; a button press at the edge blocks opening until the pointer leaves it; close delay 400 ms.
 - Default shortcut Ctrl+Alt+D. Escape closes. Opening by mouse never takes keyboard focus.
 - Mouse trigger is off on a monitor showing a full-screen app; the shortcut still works.
 - No administrator rights. Manifest: `asInvoker`, `PerMonitorV2`.
@@ -94,7 +94,7 @@ sealed class JsonFileStore(string root, TimeProvider clock) {
   void Save<T>(string relativePath, T value);
   event Action<string>? Saved; }                       // relative path
 readonly record struct Shortcut(ShortcutModifiers Modifiers, string Key) { static bool TryParse(string text, out Shortcut s); }
-sealed record MachineSettings { string SaveFolder; Side Side = Left; int DwellMs = 250; int CloseDelayMs = 400;
+sealed record MachineSettings { string SaveFolder; Side Side = Right; int DwellMs = 400; int CloseDelayMs = 400;
   double ZoneStart = 0; double ZoneEnd = 1; List<string> DisabledMonitors; string ToggleShortcut = "Ctrl+Alt+D";
   bool StartWithWindows = true; List<PinnedItem> Pins; Dictionary<string, AppState> Apps; }
 sealed record AppState { bool Enabled = true; bool Hidden; int Order; string? Shortcut; }

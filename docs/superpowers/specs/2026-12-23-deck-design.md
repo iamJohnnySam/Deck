@@ -60,8 +60,8 @@ Platform: C# on .NET 10 with WPF, for direct control of windows, monitors and sh
 ```
 
 - There is one toolbar with one state. It appears on whichever monitor called it.
-- **Mouse:** opens after the pointer rests within 2 pixels of the chosen edge for 250 ms with no button held. This also works on an edge shared by two monitors, because passing across it does not count as resting.
-- **Scrollbars:** the default side is left. If the right side is chosen, Settings offers limiting the trigger to part of the edge.
+- **Mouse:** opens after the pointer rests within 2 pixels of the chosen edge for 400 ms with no button held. This also works on an edge shared by two monitors, because passing across it does not count as resting.
+- **Scrollbars:** the default side is right, which shares its edge with scrollbars. Pressing a mouse button at the edge, as when using a scrollbar, blocks opening until the pointer leaves the edge. Settings also offers limiting the trigger to part of the edge.
 - **Opening by mouse never takes keyboard focus.** Clicking inside does.
 - **Keyboard:** Ctrl+Alt+D opens it with focus on the monitor holding the pointer. Escape closes it.
 - **Closing:** 400 ms after the pointer leaves, unless Keep open is on, a right-click menu is open or a field is being edited.
@@ -155,7 +155,7 @@ Built-in tools are native code using the same registration and Settings screens.
 
 ## Settings and saved files
 
-Deck's main Settings window covers theme (system, light, dark), accent colour, opacity, icon size, side, trigger delay and zone, monitors, shortcuts, startup, save folder, GitHub, apps, and pins. Changes apply immediately. A shortcut already in use is reported.
+Deck's main Settings window covers colour theme (gradients, matte patterns and a web, all drawn by Deck, with no third-party artwork, logos or names), light or dark, accent colour, opacity, icon size, side, trigger delay and zone, monitors, shortcuts, startup, save folder, GitHub, apps, and pins. Changes apply immediately. A shortcut already in use is reported.
 
 | Kept in the save folder | Kept only on this PC |
 |---|---|

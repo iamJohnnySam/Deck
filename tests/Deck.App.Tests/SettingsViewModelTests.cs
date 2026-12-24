@@ -134,15 +134,26 @@ public sealed class SettingsViewModelTests : IDisposable
     public void Changes_apply_immediately()
     {
         var vm = Main_();
-        vm.Side = Side.Right;
-        vm.DwellMs = 400;
+        vm.Side = Side.Left;
+        vm.DwellMs = 300;
         vm.ZoneStartPercent = 25;
         vm.Theme = ThemeChoice.Dark;
         vm.Accent = "#0F8A7E";
         vm.Monitors[0].IsEnabled = false;
-        Assert.Equal((Side.Right, 400, 0.25), (machine.Current.Side, machine.Current.DwellMs, machine.Current.ZoneStart));
+        Assert.Equal((Side.Left, 300, 0.25), (machine.Current.Side, machine.Current.DwellMs, machine.Current.ZoneStart));
         Assert.Equal((ThemeChoice.Dark, "#0F8A7E"), (appearance.Current.Theme, appearance.Current.Accent));
         Assert.Equal(["one"], machine.Current.DisabledMonitors);
+    }
+
+    [Fact]
+    public void Choosing_a_colour_theme_brings_its_accent_which_can_still_be_changed()
+    {
+        var vm = Main_();
+        vm.ColourTheme = ColourTheme.Find("web");
+        Assert.Equal(("web", vm.ColourTheme.Accent), (appearance.Current.ColourTheme, appearance.Current.Accent));
+
+        vm.Accent = "#0F8A7E";
+        Assert.Equal(("web", "#0F8A7E"), (appearance.Current.ColourTheme, appearance.Current.Accent));
     }
 
     [Fact]
@@ -151,7 +162,7 @@ public sealed class SettingsViewModelTests : IDisposable
         var vm = Main_();
         vm.Accent = "blue";
         Assert.Equal("Enter a colour such as #4F7CAC.", vm.AccentError);
-        Assert.Equal("#4F7CAC", appearance.Current.Accent);
+        Assert.Equal(AppearanceSettings.DefaultAccent, appearance.Current.Accent);
     }
 
     [Fact]

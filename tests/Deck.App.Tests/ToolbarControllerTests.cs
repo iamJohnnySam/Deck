@@ -24,6 +24,7 @@ public sealed class ToolbarControllerTests : IDisposable
     public ToolbarControllerTests()
     {
         settings = new(new JsonFileStore(folder.Path, new ManualClock()), "machine.json");
+        settings.Update(s => s with { Side = Side.Left, DwellMs = 250 });
         controller = new(monitors, pointer, fullScreen, surface, settings);
     }
 

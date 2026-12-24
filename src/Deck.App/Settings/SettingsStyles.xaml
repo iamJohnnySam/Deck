@@ -5,6 +5,7 @@
     <!-- A settings row: Header is the label, Tag an optional hint, Content the control. -->
     <Style x:Key="Row" TargetType="HeaderedContentControl">
         <Setter Property="Focusable" Value="False" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="HeaderedContentControl">
@@ -14,7 +15,7 @@
                                 <ColumnDefinition Width="190" />
                                 <ColumnDefinition />
                             </Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                            <StackPanel Margin="0,0,16,0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
                                 <TextBlock Style="{StaticResource Label}" Text="{TemplateBinding Header}" />
                                 <TextBlock x:Name="Hint" Style="{StaticResource Hint}" Margin="0,2,0,0" Text="{TemplateBinding Tag}" />
                             </StackPanel>
@@ -48,6 +49,7 @@
         <Setter Property="ItemContainerStyle">
             <Setter.Value>
                 <Style TargetType="ListBoxItem">
+                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ListBoxItem">

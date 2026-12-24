@@ -1,0 +1,56 @@
+# Deck
+
+A Windows toolbar that waits at the edge of every monitor and slides out when you want it.
+
+> Early development. The toolbar, pins, themes and settings work. The auto clicker, mouse mover, sticky notes and add-on apps are still to come.
+
+![Deck's appearance settings, showing the Web theme and the other colour themes](docs/images/settings.png)
+
+## What it does today
+
+- **Opens from any monitor.** Rest the pointer on the screen edge, or press Ctrl+Alt+D. It is the same toolbar everywhere.
+- **Stays out of the way.** Opening by mouse never takes keyboard focus. Pressing or dragging at the edge, such as on a scrollbar, does not open it, and neither does the mouse over a full-screen app.
+- **Pins** programs, files, folders and links. Add them with **+**, or turn on **Keep open** and drag them in.
+- **Eleven themes**, from colour gradients to matte patterns, each in light or dark, with your own accent colour on top.
+- **Settings for each item.** Right-click it and choose Settings.
+- **Follows you between PCs.** Choose a synced folder, such as Google Drive or OneDrive, and your look and app settings go with you.
+
+## Build and run
+
+You need Windows 11 or 10 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+```powershell
+dotnet run --project src/Deck.App -c Release
+```
+
+Deck sits in the notification area and starts with Windows. You can turn that off under **Settings > Startup and files**.
+
+To try changes without touching your own settings, give Deck a separate data folder:
+
+```powershell
+dotnet run --project src/Deck.App -- --data-folder C:\Temp\deck-test --sample-app
+```
+
+`--sample-app` adds a small app that uses every kind of setting.
+
+## Tests
+
+```powershell
+dotnet test --solution Deck.slnx
+```
+
+Checks that need a real screen are listed in [docs/manual-checks.md](docs/manual-checks.md).
+
+## Where your files are
+
+| What | Where |
+|---|---|
+| Look and app settings | Your save folder (`Documents\Deck` unless you change it), with a working copy in `%LOCALAPPDATA%\Deck\data` |
+| Pins, shortcuts, side and monitor choices | `%LOCALAPPDATA%\Deck\machine.json`, on this PC only |
+| Logs | `%LOCALAPPDATA%\Deck\logs` |
+
+If two PCs change the same file, Deck keeps both and tells you. If a settings file is damaged, Deck puts it aside and starts with defaults.
+
+## Licence
+
+[MIT](LICENSE)

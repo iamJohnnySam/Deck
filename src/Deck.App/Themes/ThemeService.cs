@@ -10,7 +10,7 @@ public sealed class ThemeService : IDisposable
 {
     private readonly Application application;
     private readonly LiveSettings<AppearanceSettings> appearance;
-    private bool? appliedDark;
+    private (bool Dark, Rgb Accent)? applied;
 
     public ThemeService(Application application, LiveSettings<AppearanceSettings> appearance)
     {
@@ -37,13 +37,22 @@ public sealed class ThemeService : IDisposable
     {
         var dark = IsDark;
         var resources = application.Resources;
-        if (dark != appliedDark)
+        var theme = ColourTheme.Find(appearance.Current.ColourTheme);
+        var colours = ThemeColours.Derive(theme, dark);
+        var palette = AccentPalette.Derive(appearance.Current.Accent, dark, colours.Sunken);
+
+        // Built-in styles take the accent from these colours, and only when they load.
+        foreach (var key in new[] { SystemColors.AccentColorKey, SystemColors.AccentColorLight1Key, SystemColors.AccentColorLight2Key, SystemColors.AccentColorDark1Key })
+            resources[key] = ToColor(palette.Accent);
+        foreach (var key in new[] { SystemColors.AccentColorLight3Key, SystemColors.AccentColorDark2Key, SystemColors.AccentColorDark3Key })
+            resources[key] = ToColor(palette.Ink);
+
+        if ((dark, palette.Accent) != applied)
         {
             var name = dark ? "Dark" : "Light";
             string[] sources =
             [
                 $"pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.{name}.xaml",
-                $"pack://application:,,,/Deck;component/Themes/{name}.xaml",
                 "pack://application:,,,/Deck;component/Themes/Controls.xaml",
             ];
             for (var i = 0; i < sources.Length; i++)
@@ -55,10 +64,24 @@ public sealed class ThemeService : IDisposable
                     resources.MergedDictionaries.Add(dictionary);
             }
 
-            appliedDark = dark;
+            applied = (dark, palette.Accent);
         }
 
-        var palette = AccentPalette.Derive(appearance.Current.Accent, dark);
+        resources["StripTheme"] = theme;
+        Set("Bg", colours.Bg);
+        Set("Panel", colours.Panel);
+        Set("Sunken", colours.Sunken);
+        Set("Ink", colours.Ink);
+        Set("Muted", colours.Muted);
+        Set("Line", colours.Line);
+        Set("Danger", colours.Danger);
+        Set("StripAccent", colours.StripAccent);
+        Set("StripInk", new(255, 255, 255));
+        Set("StripLine", new(255, 255, 255), 0.28);
+        Set("StripRest", colours.StripOverlay, colours.RestStrength);
+        Set("StripHover", colours.StripOverlay, colours.HoverStrength);
+        Set("StripActive", colours.StripOverlay, colours.ActiveStrength);
+
         Set("Accent", palette.Accent);
         Set("AccentSoft", palette.Soft);
         Set("AccentInk", palette.Ink);
@@ -78,13 +101,15 @@ public sealed class ThemeService : IDisposable
 
         Applied?.Invoke();
 
-        void Set(string key, Rgb c)
+        void Set(string key, Rgb c, double strength = 1)
         {
-            var brush = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B));
+            var brush = new SolidColorBrush(ToColor(c, strength));
             brush.Freeze();
             resources[key] = brush;
         }
     }
+
+    private static Color ToColor(Rgb c, double strength = 1) => Color.FromArgb((byte)Math.Round(255 * strength), c.R, c.G, c.B);
 
     private static bool WindowsUsesDark() =>
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;

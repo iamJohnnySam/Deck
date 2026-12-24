@@ -19,10 +19,11 @@ public sealed record AccentPalette(Rgb Accent, Rgb Hover, Rgb Ink, Rgb Soft, Rgb
     private static readonly Rgb White = new(255, 255, 255);
     private static readonly Rgb Black = new(0, 0, 0);
 
-    public static AccentPalette Derive(string accent, bool dark)
+    public static AccentPalette Derive(string accent, bool dark) => Derive(accent, dark, Rgb.Parse(dark ? DarkPanel : LightPanel));
+
+    public static AccentPalette Derive(string accent, bool dark, Rgb panel)
     {
         var brand = Rgb.Parse(accent);
-        var panel = Rgb.Parse(dark ? DarkPanel : LightPanel);
         var away = dark ? White : Black;
 
         var fill = MixUntil(brand, away, start: dark ? 0.15 : 0, panel, minimum: 3);

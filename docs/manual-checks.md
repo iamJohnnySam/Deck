@@ -1,0 +1,22 @@
+# Manual checks
+
+Checks that need a real screen, mouse or sign-in. Run them against a Release build before each release, and record the date and result.
+
+| Check | Result |
+|---|---|
+| Opens on both outer edges and on an edge shared by two monitors | Not yet checked |
+| Does not open when the pointer crosses between monitors | Not yet checked |
+| A maximised browser's scrollbar drags normally, with Side set to right and to left | Not yet checked |
+| Typing in another program continues when the toolbar opens by mouse | Not yet checked |
+| Full-screen video blocks the mouse; Ctrl+Alt+D still works | Not yet checked |
+| Placement at 100% and 150% scaling on different monitors | Not yet checked (100% on one monitor passes) |
+| Right-click menu on an app and on a pin, by mouse and by Shift+F10 | Not yet checked |
+| Pins can be dragged in and reordered | Not yet checked |
+| Save folder unavailable at start, then available | Not yet checked |
+| Starts after signing in to Windows | Not yet checked |
+| Strip, menus and settings can be used by keyboard alone | Not yet checked |
+| Every theme draws correctly on the bar | Passed 2026-12-24 |
+| Settings pages, app settings and the pin panel draw correctly, light and dark | Passed 2026-12-24 |
+| Settings, pin settings and app settings open from their buttons | Passed 2026-12-24 |
+| Idle CPU averages under 1% of one core | Passed 2026-12-24: 0 to 1.2% over 4-second samples |
+| Memory recorded | 2026-12-24: 116 MB private, 197 MB working set, after opening Settings |

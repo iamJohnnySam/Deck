@@ -9,7 +9,7 @@ public sealed class EdgeTrigger
     private string? monitorId;
     private int anchorY;
     private TimeSpan? restingSince;
-    private bool fired;
+    private bool blocked;
 
     /// <summary>Returns a monitor id once per rest, or null. Pass only monitors where the trigger is allowed.</summary>
     public string? Update(PixelPoint p, bool buttonDown, TimeSpan now, IReadOnlyList<MonitorInfo> monitors, EdgeOptions o)
@@ -18,20 +18,22 @@ public sealed class EdgeTrigger
         if (monitor is null || !InBand(p, monitor.Bounds, o.Side))
         {
             monitorId = null;
-            fired = false;
+            blocked = false;
             return null;
         }
 
         if (monitor.Id != monitorId)
         {
-            fired = false;
+            blocked = false;
             Restart(monitor.Id, p, now);
         }
 
-        if (fired)
+        // Someone using a scrollbar or dragging is not asking for the toolbar, even if they pause after letting go.
+        blocked |= buttonDown;
+        if (blocked)
             return null;
 
-        if (buttonDown || !InZone(p, monitor.Bounds, o))
+        if (!InZone(p, monitor.Bounds, o))
         {
             restingSince = null;
             return null;
@@ -43,7 +45,7 @@ public sealed class EdgeTrigger
         if (now - restingSince < o.Dwell)
             return null;
 
-        fired = true;
+        blocked = true;
         return monitor.Id;
     }
 

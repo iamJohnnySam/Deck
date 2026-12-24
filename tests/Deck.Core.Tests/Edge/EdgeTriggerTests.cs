@@ -66,13 +66,35 @@ public class EdgeTriggerTests
     }
 
     [Fact]
-    public void Held_button_blocks_and_release_restarts_the_wait()
+    public void Pressing_a_button_at_the_edge_blocks_until_the_pointer_leaves()
     {
         At(0, 0, button: true);
         Assert.Null(At(1000, 0, button: true));
         Assert.Null(At(1010, 0));
-        Assert.Null(At(1259, 0));
-        Assert.Equal("right", At(1260, 0));
+        Assert.Null(At(5000, 0));
+        At(5010, 50);
+        At(5020, 0);
+        Assert.Equal("right", At(5270, 0));
+    }
+
+    [Fact]
+    public void Dragging_a_scrollbar_at_the_right_edge_never_opens()
+    {
+        options = options with { Side = Side.Right };
+        At(0, 1919, 200);
+        for (var i = 1; i <= 20; i++)
+            Assert.Null(At(100 + i * 50, 1919, 200 + i * 20, button: true));
+        Assert.Null(At(1200, 1919, 600));
+        Assert.Null(At(3000, 1919, 600));
+    }
+
+    [Fact]
+    public void Dragging_in_from_elsewhere_blocks_until_the_pointer_leaves()
+    {
+        At(0, 900, button: true);
+        At(50, 0, button: true);
+        Assert.Null(At(100, 0));
+        Assert.Null(At(2000, 0));
     }
 
     [Fact]
