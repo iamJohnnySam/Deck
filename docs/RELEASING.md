@@ -13,6 +13,8 @@
 
 The [release workflow](../.github/workflows/release.yml) runs the tests, builds the setup program and the update files, and publishes them. Installed copies find the new version within a day. The version number comes from the tag.
 
+If the workflow stops while it publishes, a draft release can be left behind. Delete that draft on the releases page, and then run the workflow again.
+
 To build the same files on your own PC, without publishing them:
 
 ```powershell

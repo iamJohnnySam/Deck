@@ -74,10 +74,14 @@ public sealed partial class App : Application
             return;
         }
 
+        // What Deck opens starts in Deck's working folder. That must not be the program folder, or it could not be replaced or removed.
+        var args = StartArguments.WithFullPaths(e.Args, Environment.CurrentDirectory);
+        Environment.CurrentDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
         // A separate data folder keeps a test copy apart from the real one, and out of Windows startup.
-        var folderArgument = Array.IndexOf(e.Args, "--data-folder");
-        var isTestCopy = folderArgument >= 0 && folderArgument + 1 < e.Args.Length;
-        var paths = isTestCopy ? new DeckPaths(Path.GetFullPath(e.Args[folderArgument + 1])) : DeckPaths.Default;
+        var folderArgument = Array.IndexOf(args, "--data-folder");
+        var isTestCopy = folderArgument >= 0 && folderArgument + 1 < args.Length;
+        var paths = isTestCopy ? new DeckPaths(args[folderArgument + 1]) : DeckPaths.Default;
 
         var instance = new SingleInstance(paths.Root);
         disposables.Push(instance);
@@ -103,9 +107,9 @@ public sealed partial class App : Application
             machine.Update(m => m with { SaveFolder = Path.Combine(paths.Root, "save-folder"), StartWithWindows = false });
 
         // A test copy can be given a folder to update from.
-        var sourceArgument = isTestCopy ? Array.IndexOf(e.Args, "--update-source") : -1;
+        var sourceArgument = isTestCopy ? Array.IndexOf(args, "--update-source") : -1;
         var updates = new UpdateService(
-            new VelopackFeed(BuildInfo.Repository, sourceArgument >= 0 ? e.Args.ElementAtOrDefault(sourceArgument + 1) : null, e.Args),
+            new VelopackFeed(BuildInfo.Repository, sourceArgument >= 0 ? args.ElementAtOrDefault(sourceArgument + 1) : null, args),
             () => machine.Current.CheckForUpdates, Path.Combine(paths.Root, "update-tried.txt"), clock, log);
         if (updates.ApplyAtStart())
         {
@@ -166,7 +170,7 @@ public sealed partial class App : Application
             (title, text) => tray!.Notify(title, text)));
         sync.Finished += notes.AfterSync;
         IDeckApp[] builtIn = [notes, .. tools];
-        var catalog = new AppCatalog(e.Args.Contains("--sample-app") ? [.. builtIn, new SampleApp()] : builtIn, machine);
+        var catalog = new AppCatalog(args.Contains("--sample-app") ? [.. builtIn, new SampleApp()] : builtIn, machine);
         ShortcutManager? shortcuts = null;
         AppManager? manager = null;
         windows = new WindowService(CreateWindow);
@@ -241,7 +245,9 @@ public sealed partial class App : Application
         };
         if ((machine.DamagedCopyPath ?? appearance.DamagedCopyPath) is { } damaged)
             tray.Notify("Some Deck settings could not be read", $"Defaults are in use. The damaged file was kept as {Path.GetFileName(damaged)}.");
-        updates.BecameReady += version => tray.Notify($"Deck {version} is ready", "It is put in place the next time Deck closes or starts. To have it now, open Settings, About and updates.");
+        updates.BecameReady += version => tray.Notify($"Deck {version} is ready", machine.Current.CheckForUpdates
+            ? "It is put in place the next time Deck closes or starts. To have it now, open Settings, About and updates."
+            : "To put it in place, open Settings, About and updates.");
         if (isFirstStart)
             tray.Tell("Deck is running", $"Rest the mouse on the {machine.Current.Side.ToString().ToLowerInvariant()} edge of the screen for a moment, or press {machine.Current.ToggleShortcut}.");
         if (running.StartWithDeck() is { } refused)

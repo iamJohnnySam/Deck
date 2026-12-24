@@ -54,7 +54,7 @@ A note's repository name and any issue you have not sent yet are part of the not
 
 ## Privacy
 
-Deck has no accounts, no advertising and no tracking. By itself it reaches the internet for two things: to look for a new version on GitHub, and to read the issues of repositories that you put in a note. Added apps say first which addresses they want.
+Deck has no accounts, no advertising and no tracking. By itself it reaches the internet for two things: to look for a new version on GitHub, and to read the issues of repositories that you put in a note, which includes keeping you signed in there. Added apps say first which addresses they want.
 
 ## Where your files are
 
@@ -64,7 +64,7 @@ Deck has no accounts, no advertising and no tracking. By itself it reaches the i
 | Added apps | `%LOCALAPPDATA%\Deck\apps`, on this PC only |
 | Passwords and keys for apps | Windows Credential Manager, on this PC only |
 | Pins, shortcuts, side and monitor choices | `%LOCALAPPDATA%\Deck\machine.json`, on this PC only |
-| Your GitHub token | Windows Credential Manager, on this PC only. Deck sends it to `api.github.com` and nowhere else |
+| Your GitHub token | Windows Credential Manager, on this PC only. Deck sends it only to GitHub: `api.github.com`, and `github.com` to renew a sign-in made with the browser |
 | The last issues seen in each repository, for when you are offline | `%LOCALAPPDATA%\Deck\github`, on this PC only |
 | Where each note sits on screen | `%LOCALAPPDATA%\Deck\notes-layout.json`, on this PC only |
 | Logs | `%LOCALAPPDATA%\Deck\logs` |
