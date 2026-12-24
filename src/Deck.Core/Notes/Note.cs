@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Deck.Core.Notes;
 
-public enum NoteKind { Note, Checklist, Reminder }
+public enum NoteKind { Note, Checklist, Reminder, GitHub }
 
 public enum Repeat { Never, Daily, Weekdays, Weekly, Monthly, Yearly }
 
@@ -12,6 +12,14 @@ public sealed record TextPart(string Text, bool Bold = false, bool Italic = fals
 
 /// <summary>One paragraph. Bullet is 0 for none, or how deep the bullet is.</summary>
 public sealed record TextLine(List<TextPart> Parts, int Bullet = 0);
+
+/// <summary>An issue that has not been sent yet.</summary>
+public sealed record IssueDraft
+{
+    public string Title { get; init => field = value ?? ""; } = "";
+    public string Body { get; init => field = value ?? ""; } = "";
+    public List<string> Labels { get; init => field = value ?? []; } = [];
+}
 
 public sealed record CheckItem(string Text, bool IsDone = false);
 
@@ -36,6 +44,10 @@ public sealed record Note
     public DateTimeOffset? SnoozedUntil { get; init; }
     public bool IsDone { get; init; }
 
+    /// <summary>For a GitHub note, such as "owner/name". Its issues are not part of the note.</summary>
+    public string Repository { get; init => field = value ?? ""; } = "";
+    public IssueDraft? Draft { get; init; }
+
     public DateTimeOffset Created { get; init; }
     public DateTimeOffset Changed { get; init; }
 
@@ -47,19 +59,20 @@ public sealed record Note
     public Dictionary<string, JsonElement>? Unknown { get; init; }
 
     [JsonIgnore]
-    public string PlainText => string.Join('\n', Text.Select(l => string.Concat(l.Parts.Select(p => p.Text))).Concat(Items.Select(i => i.Text)));
+    public string PlainText => string.Join('\n', Text.Select(l => string.Concat(l.Parts.Select(p => p.Text))).Concat(Items.Select(i => i.Text)).Concat(Draft is null ? [] : [Draft.Title, Draft.Body]));
 
     /// <summary>The title, or else the first words.</summary>
     [JsonIgnore]
-    public string Name => FirstLine(Title) ?? FirstLine(PlainText) ?? Kind switch
+    public string Name => FirstLine(Title) ?? FirstLine(Repository) ?? FirstLine(PlainText) ?? Kind switch
     {
+        NoteKind.GitHub => "GitHub issues",
         NoteKind.Checklist => "Empty checklist",
         NoteKind.Reminder => "Empty reminder",
         _ => "Empty note",
     };
 
     [JsonIgnore]
-    public bool IsEmpty => string.IsNullOrWhiteSpace(Title) && string.IsNullOrWhiteSpace(PlainText);
+    public bool IsEmpty => string.IsNullOrWhiteSpace(Title) && string.IsNullOrWhiteSpace(Repository) && string.IsNullOrWhiteSpace(PlainText);
 
     private static string? FirstLine(string text) =>
         text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) is { } line ? line.Length > 80 ? line[..80] : line : null;

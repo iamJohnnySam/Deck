@@ -181,6 +181,7 @@ public sealed class NoteStore
     {
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return [.. notes.Where(n => words.All(w => n.Title.Contains(w, StringComparison.CurrentCultureIgnoreCase)
+            || n.Repository.Contains(w, StringComparison.CurrentCultureIgnoreCase)
             || n.PlainText.Contains(w, StringComparison.CurrentCultureIgnoreCase)))];
     }
 
@@ -198,7 +199,7 @@ public sealed class NoteStore
     /// </summary>
     private void AddOtherVersion(string id, string text, Note note)
     {
-        static Note Content(Note n) => new() { Title = n.Title, Text = n.Text, Items = n.Items, Start = n.Start, Repeat = n.Repeat };
+        static Note Content(Note n) => new() { Title = n.Title, Text = n.Text, Items = n.Items, Start = n.Start, Repeat = n.Repeat, Repository = n.Repository, Draft = n.Draft };
         if (note.DeletedAt is not null || (Find(id) is { DeletedAt: null } kept && IsSame(Content(note), Content(kept))))
             return;
         var otherId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id + text)))[..32].ToLowerInvariant();
