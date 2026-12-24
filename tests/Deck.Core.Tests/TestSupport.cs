@@ -1,3 +1,4 @@
+using Deck.Core.Apps;
 namespace Deck.Core.Tests;
 
 public sealed class TempFolder : IDisposable
@@ -21,4 +22,13 @@ public sealed class ManualClock : TimeProvider
     public DateTimeOffset Now { get; set; } = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
     public override DateTimeOffset GetUtcNow() => Now;
     public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+}
+
+public sealed class FakeSecrets : ISecretStore
+{
+    private readonly Dictionary<(string, string), string> values = [];
+
+    public string? Get(string appId, string key) => values.GetValueOrDefault((appId, key));
+    public void Set(string appId, string key, string value) => values[(appId, key)] = value;
+    public void Delete(string appId, string key) => values.Remove((appId, key));
 }

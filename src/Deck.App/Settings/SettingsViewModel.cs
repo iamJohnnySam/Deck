@@ -34,7 +34,7 @@ public sealed partial class AppRow(AppDescriptor app, AppCatalog catalog, IWindo
 
     public bool IsOn
     {
-        get => catalog.StateOf(Id).Enabled;
+        get => catalog.IsOn(Id);
         set { catalog.SetEnabled(Id, value); OnPropertyChanged(); }
     }
 
@@ -68,6 +68,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly ShortcutManager shortcuts;
     private readonly IWindowService windows;
     private readonly string? workingCopy;
+    private readonly AppCatalog catalog;
+    private IReadOnlyList<IDeckApp> listedApps = [];
 
     public SettingsViewModel(
         LiveSettings<MachineSettings> machine,
@@ -80,7 +82,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     {
         (this.machine, this.appearance, this.shortcuts, this.windows, this.workingCopy) = (machine, appearance, shortcuts, windows, workingCopy);
         Monitors = [.. monitors.Select((m, i) => new MonitorRow(m, i + 1, machine))];
-        Apps = [.. catalog.All.Select(a => new AppRow(a.Descriptor, catalog, windows))];
+        this.catalog = catalog;
+        ListApps();
+        catalog.Changed += ListApps;
         machine.Changed += RefreshAll;
         appearance.Changed += RefreshAll;
     }
@@ -91,7 +95,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ThemeChoice> Themes { get; } = Enum.GetValues<ThemeChoice>();
     public IReadOnlyList<Side> Sides { get; } = Enum.GetValues<Side>();
     public IReadOnlyList<MonitorRow> Monitors { get; }
-    public IReadOnlyList<AppRow> Apps { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasApps))]
+    public partial IReadOnlyList<AppRow> Apps { get; private set; } = [];
+
     public bool HasApps => Apps.Count > 0;
     public IReadOnlyList<PinRow> Pins => [.. machine.Current.Pins.Select(p => new PinRow(p, machine, windows))];
     public bool HasPins => machine.Current.Pins.Count > 0;
@@ -230,12 +237,22 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        catalog.Changed -= ListApps;
         machine.Changed -= RefreshAll;
         appearance.Changed -= RefreshAll;
     }
 
     [RelayCommand]
     private void ChooseAccent(string colour) => Accent = colour;
+
+    /// <summary>Builds new rows only when the apps differ, so using a check box does not lose keyboard focus.</summary>
+    private void ListApps()
+    {
+        if (listedApps.SequenceEqual(catalog.All))
+            return;
+        listedApps = catalog.All;
+        Apps = [.. listedApps.Select(a => new AppRow(a.Descriptor, catalog, windows))];
+    }
 
     private void RefreshAll() => OnPropertyChanged(string.Empty);
 

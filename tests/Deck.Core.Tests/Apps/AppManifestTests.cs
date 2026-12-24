@@ -87,6 +87,18 @@ public class AppManifestTests
     }
 
     [Fact]
+    public void Description_lists_everything_to_agree_to()
+    {
+        var app = AppManifest.Parse(Timer.Replace("\"network\": []", "\"network\": [\"api.example.com\"]"), out _)!;
+        var described = app.Describe("C:/apps/timer");
+        Assert.Equal(["storage", "notifications", "host:api.example.com"], described.Asks);
+        Assert.Equal(Path.Combine("C:/apps/timer", "icon.png"), described.IconFile);
+        Assert.Equal(("com.example.timer", "Timer", AppKind.Panel, 2), (described.Id, described.Name, described.Kind, described.Settings.Count));
+        Assert.Contains("program", (app with { Kind = AppKind.Window }).Describe("x").Asks);
+        Assert.Null((app with { Icon = null }).Describe("x").IconFile);
+    }
+
+    [Fact]
     public void Every_problem_is_reported_at_once()
     {
         var problems = ProblemsWith(json => { json["id"] = "NO"; json.Remove("name"); json["permissions"] = new JsonArray("camera"); });

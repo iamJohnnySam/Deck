@@ -11,6 +11,7 @@ public sealed class AppTests : IDisposable
     private readonly TempFolder folder = new();
     private readonly JsonFileStore synced;
     private readonly JsonFileStore local;
+    private readonly FakeSecrets secrets = new();
 
     public AppTests()
     {
@@ -32,13 +33,14 @@ public sealed class AppTests : IDisposable
             new("tint", "Tint", SettingType.Colour, Json("#112233")),
             new("keys", "Keys", SettingType.Shortcut, Json("")),
             new("path", "Path", SettingType.Folder, Json(""), Local: true),
+            new("token", "Token", SettingType.Secret, Json(""), Local: true),
         ]);
 
-    private AppSettings Settings(string id) => new(Describe(id), synced, local);
+    private AppSettings Settings(string id) => new(Describe(id), synced, local, secrets);
 
-    private sealed class FakeApp(string id) : IDeckApp
+    private sealed class FakeApp(string id, AppKind kind = AppKind.BuiltIn, params string[] asks) : IDeckApp
     {
-        public AppDescriptor Descriptor { get; } = Describe(id);
+        public AppDescriptor Descriptor { get; } = Describe(id, kind) with { Asks = asks };
         public object CreatePanel(AppSettings settings) => new();
         public void Invoke(string actionId) { }
     }
@@ -163,6 +165,119 @@ public sealed class AppTests : IDisposable
 
     [Fact]
     public void Unsafe_id_cannot_reach_the_disk() => Assert.Throws<ArgumentException>(() => Settings("../x"));
+
+    [Fact]
+    public void Secrets_are_never_written_to_a_file()
+    {
+        var settings = Settings("a");
+        List<string> changed = [];
+        settings.Changed += changed.Add;
+        Assert.True(settings.TrySetSecret("token", "hush-hush", out _));
+        Assert.Equal("hush-hush", Settings("a").GetSecret("token"));
+        Assert.Null(Settings("b").GetSecret("token"));
+        Assert.Equal(["token"], changed);
+
+        Assert.False(settings.TrySet("token", Json("hush-hush"), out var error));
+        Assert.NotNull(error);
+        Assert.Throws<ArgumentException>(() => settings.Get<string>("token"));
+        Assert.Throws<ArgumentException>(() => settings.GetSecret("name"));
+        settings.TrySet("name", Json("x"), out _);
+        settings.TrySet("path", Json("y"), out _);
+        Assert.DoesNotContain(Directory.GetFiles(folder.Path, "*", SearchOption.AllDirectories), f => File.ReadAllText(f).Contains("hush"));
+    }
+
+    [Fact]
+    public void Reset_or_an_empty_value_deletes_a_secret()
+    {
+        var settings = Settings("a");
+        settings.TrySetSecret("token", "one", out _);
+        Assert.True(settings.TrySetSecret("token", "", out _));
+        Assert.Null(settings.GetSecret("token"));
+        settings.TrySetSecret("token", "two", out _);
+        settings.Reset();
+        Assert.Null(settings.GetSecret("token"));
+    }
+
+    [Fact]
+    public void Secret_that_is_too_long_is_refused()
+    {
+        Assert.False(Settings("a").TrySetSecret("token", new string('é', 1300), out var error));
+        Assert.Contains("too long", error);
+    }
+
+    [Fact]
+    public void Updated_app_gets_settings_for_its_new_version()
+    {
+        var registry = new AppSettingsRegistry(synced, local);
+        var first = Describe("a");
+        Assert.Same(registry.For(first), registry.For(first));
+        var second = first with { Settings = [new("fresh", "Fresh", SettingType.Text, Json("new"))] };
+        Assert.Equal("new", registry.For(second).Get<string>("fresh"));
+    }
+
+    private AppCatalog Catalog(params IDeckApp[] apps) =>
+        new(apps, new LiveSettings<MachineSettings>(new JsonFileStore(folder.Path, new ManualClock()), "machine.json"));
+
+    [Fact]
+    public void Added_app_stays_off_until_approved()
+    {
+        var catalog = Catalog(new FakeApp("own"));
+        var changes = 0;
+        catalog.Changed += () => changes++;
+        catalog.Put(new FakeApp("a", AppKind.Panel));
+        Assert.Equal(1, changes);
+        Assert.Equal(["own", "a"], catalog.All.Select(x => x.Descriptor.Id));
+        Assert.True(catalog.NeedsApproval("a"));
+        Assert.False(catalog.NeedsApproval("own"));
+
+        catalog.SetEnabled("a", true);
+        Assert.False(catalog.IsOn("a"));
+        Assert.Equal(["own"], catalog.Visible.Select(x => x.Descriptor.Id));
+
+        catalog.Approve("a");
+        Assert.True(catalog.IsOn("a"));
+        Assert.Equal(["own", "a"], catalog.Visible.Select(x => x.Descriptor.Id));
+        catalog.SetEnabled("a", false);
+        Assert.False(catalog.IsOn("a"));
+        Assert.False(catalog.NeedsApproval("a"));
+    }
+
+    [Theory]
+    [InlineData(false, "storage")]
+    [InlineData(false)]
+    [InlineData(true, "storage", "links", "notifications")]
+    [InlineData(true, "storage", "links", "host:example.com")]
+    [InlineData(true, "storage", "links", "program")]
+    public void Update_that_asks_for_more_must_be_approved_again(bool asksAgain, params string[] asks)
+    {
+        var catalog = Catalog();
+        catalog.Put(new FakeApp("a", AppKind.Panel, "storage", "links"));
+        catalog.Approve("a");
+        catalog.Put(new FakeApp("a", AppKind.Panel, asks));
+        Assert.Single(catalog.All);
+        Assert.Equal((asksAgain, !asksAgain), (catalog.NeedsApproval("a"), catalog.IsOn("a")));
+    }
+
+    [Fact]
+    public void Removed_app_must_be_approved_again_if_it_returns()
+    {
+        var catalog = Catalog();
+        catalog.Put(new FakeApp("a", AppKind.Panel));
+        catalog.Approve("a");
+        catalog.Remove("a");
+        Assert.Empty(catalog.All);
+        catalog.Put(new FakeApp("a", AppKind.Panel));
+        Assert.True(catalog.NeedsApproval("a"));
+    }
+
+    [Fact]
+    public void Added_app_cannot_take_the_place_of_a_built_in_one()
+    {
+        var catalog = Catalog(new FakeApp("own"));
+        Assert.Throws<InvalidOperationException>(() => catalog.Put(new FakeApp("own", AppKind.Panel)));
+        Assert.Throws<InvalidOperationException>(() => catalog.Remove("own"));
+        Assert.Equal(AppKind.BuiltIn, Assert.Single(catalog.All).Descriptor.Kind);
+    }
 
     [Fact]
     public void Hidden_app_is_in_All_but_not_Visible()

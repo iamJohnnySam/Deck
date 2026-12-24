@@ -38,7 +38,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     private readonly LiveSettings<MachineSettings> machine;
     private readonly IItemLauncher launcher;
     private readonly IWindowService windows;
-    private readonly Dictionary<string, object> panels = [];
+    private readonly Dictionary<string, (IDeckApp App, object View)> panels = [];
     private string? selectedApp;
 
     public ToolbarViewModel(
@@ -50,6 +50,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     {
         (this.catalog, this.appSettings, this.machine, this.launcher, this.windows) = (catalog, appSettings, machine, launcher, windows);
         machine.Changed += Refresh;
+        catalog.Changed += Refresh;
         Refresh();
     }
 
@@ -92,8 +93,8 @@ public sealed partial class ToolbarViewModel : ObservableObject
         try
         {
             if (!panels.TryGetValue(id, out var panel))
-                panels[id] = panel = app.CreatePanel(appSettings.For(app.Descriptor));
-            (Panel, PanelTitle, selectedApp) = (panel, app.Descriptor.Name, id);
+                panels[id] = panel = (app, app.CreatePanel(appSettings.For(app.Descriptor)));
+            (Panel, PanelTitle, selectedApp) = (panel.View, app.Descriptor.Name, id);
             MarkSelected();
         }
         catch (Exception e)
@@ -114,8 +115,8 @@ public sealed partial class ToolbarViewModel : ObservableObject
             case MenuCommand.Action: InvokeAction(item.Id, entry.ActionId!); break;
             case MenuCommand.Settings when item.Pin is not null: windows.OpenPinSettings(item.Id); break;
             case MenuCommand.Settings: windows.OpenAppSettings(item.Id); break;
-            case MenuCommand.Hide: CloseIfSelected(item.Id); catalog.SetHidden(item.Id, true); break;
-            case MenuCommand.TurnOff: CloseIfSelected(item.Id); catalog.SetEnabled(item.Id, false); break;
+            case MenuCommand.Hide: catalog.SetHidden(item.Id, true); break;
+            case MenuCommand.TurnOff: catalog.SetEnabled(item.Id, false); break;
             case MenuCommand.OpenLocation: UsePin(item.Id, launcher.OpenLocation); break;
             case MenuCommand.Unpin: machine.Update(m => m with { Pins = [.. m.Pins.Where(p => p.Id != item.Id)] }); break;
         }
@@ -222,11 +223,16 @@ public sealed partial class ToolbarViewModel : ObservableObject
             CloseRequested?.Invoke();
     }
 
-    private void CloseIfSelected(string id)
+    /// <summary>Closes the views of apps that were hidden, turned off, updated or removed.</summary>
+    private void DropOldPanels(IReadOnlyList<IDeckApp> visible)
     {
-        if (selectedApp == id)
-            ClosePanel();
-        panels.Remove(id);
+        foreach (var (id, (app, view)) in panels.Where(p => !visible.Contains(p.Value.App)).ToList())
+        {
+            if (selectedApp == id)
+                ClosePanel();
+            panels.Remove(id);
+            (view as IDisposable)?.Dispose();
+        }
     }
 
     private void MarkSelected()
@@ -237,7 +243,9 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     private void Refresh()
     {
-        Replace(Apps, catalog.Visible.Select(a => new StripItem(
+        var visible = catalog.Visible;
+        DropOldPanels(visible);
+        Replace(Apps, visible.Select(a => new StripItem(
             a.Descriptor.Id,
             a.Descriptor.Name,
             catalog.StateOf(a.Descriptor.Id).Icon ?? a.Descriptor.Icon,

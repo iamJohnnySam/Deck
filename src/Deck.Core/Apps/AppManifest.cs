@@ -12,6 +12,13 @@ public sealed partial record AppManifest(
 {
     public static IReadOnlyList<string> KnownPermissions { get; } = ["storage", "notifications", "links"];
 
+    /// <summary>What the user agrees to. Running as a program counts, so a web page app cannot quietly become one.</summary>
+    public AppDescriptor Describe(string folder) => new(Id, Name, Kind, "\uEA86", Actions, Settings)
+    {
+        Asks = [.. Kind == AppKind.Window ? ["program"] : Array.Empty<string>(), .. Permissions, .. Network.Select(h => $"host:{h}")],
+        IconFile = Icon is null ? null : Path.Combine(folder, Icon),
+    };
+
     /// <summary>Returns null when anything is wrong, with every problem listed so an author can fix them together.</summary>
     public static AppManifest? Parse(string json, out IReadOnlyList<string> problems)
     {

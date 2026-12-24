@@ -8,11 +8,11 @@ using Deck.Core.Tests;
 
 namespace Deck.App.Tests;
 
-public sealed class FakeApp(string id, Func<object>? panel = null) : IDeckApp
+public sealed class FakeApp(string id, Func<object>? panel = null, AppKind kind = AppKind.BuiltIn) : IDeckApp
 {
     public List<string> Invoked { get; } = [];
-    public AppDescriptor Descriptor { get; } = new(id, id.ToUpperInvariant(), AppKind.BuiltIn, "\uE700", [new("go", "Go")],
-        [new("size", "Size", SettingType.Number, SettingDefinition.Json(5), 1, 10)]);
+    public AppDescriptor Descriptor { get; } = new(id, id.ToUpperInvariant(), kind, "\uE700", [new("go", "Go")],
+        [new("size", "Size", SettingType.Number, SettingDefinition.Json(5), 1, 10), new("token", "Token", SettingType.Secret, SettingDefinition.Json(""), Local: true)]);
     public object CreatePanel(AppSettings settings) => panel?.Invoke() ?? $"panel of {id}";
     public void Invoke(string actionId) => Invoked.Add(actionId);
 }
@@ -49,6 +49,34 @@ public sealed class ToolbarViewModelTests : IDisposable
     }
 
     public void Dispose() => folder.Dispose();
+
+    private sealed class ClosablePanel : IDisposable
+    {
+        public bool Closed { get; private set; }
+        public void Dispose() => Closed = true;
+    }
+
+    [Fact]
+    public void Toolbar_follows_apps_as_they_are_added_updated_and_removed()
+    {
+        var (first, second) = (new ClosablePanel(), new ClosablePanel());
+        catalog.Put(new FakeApp("extra", () => first, AppKind.Panel));
+        Assert.DoesNotContain(vm.Apps, a => a.Id == "extra");
+        catalog.Approve("extra");
+        Assert.Contains(vm.Apps, a => a.Id == "extra");
+
+        vm.ActivateApp("extra");
+        catalog.Put(new FakeApp("extra", () => second, AppKind.Panel));
+        Assert.True(first.Closed);
+        Assert.Null(vm.Panel);
+        vm.ActivateApp("extra");
+        Assert.Same(second, vm.Panel);
+
+        catalog.Remove("extra");
+        Assert.True(second.Closed);
+        Assert.Null(vm.Panel);
+        Assert.DoesNotContain(vm.Apps, a => a.Id == "extra");
+    }
 
     [Fact]
     public void Item_picked_in_a_file_window_is_pinned_at_once()

@@ -66,7 +66,8 @@ public sealed partial class App : Application
         var folderSync = new SaveFolderSync(paths.Data, paths.Baseline, clock);
         dataStore.Damaged += folderSync.Forget;
         var appearance = new LiveSettings<AppearanceSettings>(dataStore, "appearance.json");
-        var appSettings = new AppSettingsRegistry(dataStore, new JsonFileStore(paths.AppsLocal, clock));
+        var appSettings = new AppSettingsRegistry(dataStore, new JsonFileStore(paths.AppsLocal, clock),
+            new CredentialStore(isTestCopy ? "Deck test copy" : "Deck"));
 
         sync = new SyncRunner(folderSync, machine, log);
         dataStore.Saved += _ => sync.RequestSoon();

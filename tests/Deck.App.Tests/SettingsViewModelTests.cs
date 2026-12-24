@@ -1,3 +1,5 @@
+using System.Windows.Controls;
+using System.Windows.Input;
 using Deck.App.Platform;
 using Deck.App.Settings;
 using Deck.Core.Apps;
@@ -47,7 +49,7 @@ public sealed class SettingsViewModelTests : IDisposable
         machine = new(store, "machine.json");
         machine.Update(m => m with { SaveFolder = folder["old"], Pins = [new("p", "Plan", PinKind.File, @"C:\plan.txt")] });
         appearance = new(data, "appearance.json");
-        registry = new(data, store);
+        registry = new(data, store, new FakeSecrets());
         catalog = new([clock, new FakeApp("timer")], machine);
         shortcuts = new(hotkeys, machine, catalog, () => openedByShortcut.Add("toolbar"), openedByShortcut.Add);
         shortcuts.RegisterAll();
@@ -57,6 +59,59 @@ public sealed class SettingsViewModelTests : IDisposable
 
     private SettingsViewModel Main_() => new(machine, appearance, catalog, shortcuts, windows, [Main]);
     private AppSettingsViewModel ForApp() => new(clock.Descriptor, registry.For(clock.Descriptor), catalog, shortcuts);
+
+    [Fact]
+    public void Saved_secret_is_never_shown()
+    {
+        var editor = ForApp().Editors.Single(e => e.Type == SettingType.Secret);
+        Assert.False(editor.IsSaved);
+        editor.Text = "hush";
+        Assert.True(editor.IsSaved);
+        Assert.Equal("", editor.Text);
+        Assert.Equal("hush", registry.For(clock.Descriptor).GetSecret("token"));
+
+        editor.Text = new string('x', 5000);
+        Assert.NotNull(editor.Error);
+        Assert.Equal("", editor.Text);
+        Assert.True(editor.IsSaved);
+
+        editor.ForgetSecretCommand.Execute(null);
+        Assert.False(editor.IsSaved);
+        Assert.Null(editor.Error);
+    }
+
+    [Fact]
+    public void Leaving_the_secret_box_saves_and_empties_it()
+    {
+        var editor = ForApp().Editors.Single(e => e.Type == SettingType.Secret);
+        string? left = null;
+        var thread = new Thread(() =>
+        {
+            var box = new PasswordBox { DataContext = editor };
+            SecretEntry.SetIsEnabled(box, true);
+            box.Password = "hush";
+            box.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, box, null) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
+            left = box.Password;
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Equal("", left);
+        Assert.Equal("hush", registry.For(clock.Descriptor).GetSecret("token"));
+    }
+
+    [Fact]
+    public void App_list_follows_added_and_removed_apps()
+    {
+        using var vm = Main_();
+        var before = vm.Apps;
+        catalog.SetHidden("clock", true);
+        Assert.Same(before, vm.Apps);
+        catalog.Put(new FakeApp("extra", kind: AppKind.Panel));
+        Assert.False(Assert.Single(vm.Apps, a => a.Id == "extra").IsOn);
+        catalog.Remove("extra");
+        Assert.DoesNotContain(vm.Apps, a => a.Id == "extra");
+    }
 
     [Fact]
     public void Shortcut_in_use_shows_error_and_keeps_the_old_one()
@@ -194,8 +249,8 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public void Each_setting_type_gets_its_editor_and_starts_with_its_value()
     {
-        var editor = Assert.Single(ForApp().Editors);
-        Assert.Equal((SettingType.Number, "Size", "5"), (editor.Type, editor.Label, editor.Text));
+        Assert.Equal([(SettingType.Number, "Size", "5"), (SettingType.Secret, "Token", "")],
+            ForApp().Editors.Select(e => (e.Type, e.Label, e.Text)));
     }
 
     [Fact]

@@ -12,6 +12,9 @@ public sealed record AppState
     public int Order { get; init; }
     public string? Shortcut { get; init; }
     public string? Icon { get; init; }
+
+    /// <summary>What the user has agreed that an added app may do, or null when they have not been asked.</summary>
+    public List<string>? Approved { get; init; }
 }
 
 /// <summary>Choices that belong to this PC only. Unusable values are corrected as they are set.</summary>

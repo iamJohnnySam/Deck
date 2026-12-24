@@ -14,6 +14,12 @@ public sealed partial record AppDescriptor(
     IReadOnlyList<AppAction> Actions,
     IReadOnlyList<SettingDefinition> Settings)
 {
+    /// <summary>Everything the user must agree to before the app may run. Empty for Deck's own tools.</summary>
+    public IReadOnlyList<string> Asks { get; init; } = [];
+
+    /// <summary>The app's own picture, used instead of the font icon.</summary>
+    public string? IconFile { get; init; }
+
     /// <summary>Ids become folder names, so they are limited to names that are safe on disk.</summary>
     public static bool IsValidId(string id) => id.Length <= 64 && SafeId().IsMatch(id) && !ReservedName().IsMatch(id);
 
