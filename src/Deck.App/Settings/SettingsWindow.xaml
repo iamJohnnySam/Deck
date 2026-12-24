@@ -52,6 +52,7 @@
                 <ListBoxItem Content="Startup and files" />
                 <ListBoxItem Content="Apps" />
                 <ListBoxItem Content="Pins" />
+                <ListBoxItem Content="About and updates" />
             </ListBox>
         </DockPanel>
         </Grid>
@@ -275,6 +276,32 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                </StackPanel>
+
+                <StackPanel DataContext="{Binding About}">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="About and updates" />
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="{Binding Version}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Hint}" Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" />
+                            <WrapPanel Margin="0,10,0,0" Visibility="{Binding CanUpdate, Converter={StaticResource ShowWhen}}">
+                                <Button Content="Restart to update" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" Command="{Binding RestartCommand}"
+                                        Visibility="{Binding IsReady, Converter={StaticResource ShowWhen}}" />
+                                <Button Content="Check now" Command="{Binding CheckNowCommand}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Update by itself" Tag="Looks once a day on GitHub. A new version is put in place when Deck closes or starts, never while you use it."
+                                            Visibility="{Binding CanUpdate, Converter={StaticResource ShowWhen}}">
+                        <CheckBox IsChecked="{Binding CheckForUpdates}" AutomationProperties.Name="Update by itself" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="On GitHub">
+                        <WrapPanel>
+                            <Button Content="What is new" Margin="0,0,8,8" Command="{Binding OpenPageCommand}" CommandParameter="releases" />
+                            <Button Content="Report a problem" Margin="0,0,8,8" Command="{Binding OpenPageCommand}" CommandParameter="issues" />
+                            <Button Content="Source code" Margin="0,0,8,8" Command="{Binding OpenPageCommand}" CommandParameter="" />
+                            <Button Content="Licences" Margin="0,0,0,8" Command="{Binding OpenPageCommand}" CommandParameter="blob/main/THIRD-PARTY-NOTICES.md" />
+                        </WrapPanel>
+                    </HeaderedContentControl>
                 </StackPanel>
             </Grid>
         </ScrollViewer>

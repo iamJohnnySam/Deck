@@ -37,6 +37,7 @@ public sealed record MachineSettings
     /// <summary>Stops the auto clicker and the mouse mover.</summary>
     public string StopShortcut { get; init => field = value ?? DefaultStopShortcut; } = DefaultStopShortcut;
     public bool StartWithWindows { get; init; } = true;
+    public bool CheckForUpdates { get; init; } = true;
     public List<PinnedItem> Pins { get; init => field = value ?? []; } = [];
     public Dictionary<string, AppState> Apps { get; init => field = value ?? []; } = [];
 

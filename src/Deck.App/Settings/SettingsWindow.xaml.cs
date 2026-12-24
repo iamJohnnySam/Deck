@@ -7,13 +7,13 @@ namespace Deck.App.Settings;
 
 public sealed partial class SettingsWindow : DeckWindow
 {
-    private const string Guide = "https://github.com/iamJohnnySam/Deck/blob/main/docs/BUILD_AN_APP.md";
+    private static readonly string Guide = $"{BuildInfo.Repository}/blob/main/docs/BUILD_AN_APP.md";
 
     public SettingsWindow(SettingsViewModel viewModel)
     {
         InitializeComponent();
         DataContext = viewModel;
-        VersionText.Text = $"Deck {typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3)}";
+        VersionText.Text = $"Deck {BuildInfo.Version}";
         ShowPage();
     }
 

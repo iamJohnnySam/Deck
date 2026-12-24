@@ -8,12 +8,14 @@ using Deck.App.Settings;
 using Deck.App.Themes;
 using Deck.App.Toolbar;
 using Deck.App.Tools;
+using Deck.App.Updates;
 using Deck.Core.Apps;
 using Deck.Core.GitHub;
 using Deck.Core.Notes;
 using Deck.Core.Pins;
 using Deck.Core.Settings;
 using Deck.Core.Storage;
+using Velopack;
 
 namespace Deck.App;
 
@@ -25,6 +27,20 @@ public sealed partial class App : Application
     private SyncRunner? sync;
     private NotesApp? notes;
     private Log? log;
+
+    [STAThread]
+    private static void Main()
+    {
+        // The installer runs Deck for a moment when it installs, updates and removes it, and this then ends the process.
+        // Applying updates by itself is off, because Deck also runs beside itself, to open the toolbar or to read a secret.
+        VelopackApp.Build()
+            .SetAutoApplyOnStartup(false)
+            .OnBeforeUninstallFastCallback(_ => StartupService.RemoveOwn())
+            .Run();
+        var app = new App();
+        app.InitializeComponent();
+        app.Run();
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -79,11 +95,24 @@ public sealed partial class App : Application
             problem.Handled = true;
         };
 
+        var isFirstStart = !File.Exists(Path.Combine(paths.Root, "machine.json"));
         var machineStore = new JsonFileStore(paths.Root, clock);
         var dataStore = new JsonFileStore(paths.Data, clock);
         var machine = new LiveSettings<MachineSettings>(machineStore, "machine.json");
         if (isTestCopy && machine.Current.SaveFolder == MachineSettings.DefaultSaveFolder)
             machine.Update(m => m with { SaveFolder = Path.Combine(paths.Root, "save-folder"), StartWithWindows = false });
+
+        // A test copy can be given a folder to update from.
+        var sourceArgument = isTestCopy ? Array.IndexOf(e.Args, "--update-source") : -1;
+        var updates = new UpdateService(
+            new VelopackFeed(BuildInfo.Repository, sourceArgument >= 0 ? e.Args.ElementAtOrDefault(sourceArgument + 1) : null, e.Args),
+            () => machine.Current.CheckForUpdates, Path.Combine(paths.Root, "update-tried.txt"), clock, log);
+        if (updates.ApplyAtStart())
+        {
+            Shutdown();
+            return;
+        }
+
         var folderSync = new SaveFolderSync(paths.Data, paths.Baseline, clock, dataStore);
         dataStore.Damaged += folderSync.Forget;
         var appearance = new LiveSettings<AppearanceSettings>(dataStore, "appearance.json");
@@ -126,11 +155,7 @@ public sealed partial class App : Application
             new NoteStore(dataStore, folderSync, paths.Data, clock),
             new(machineStore, "notes-layout.json"),
             monitors, pointer, clock, gitHub,
-            address =>
-            {
-                if (launcher.Open(new("", "The issue", PinKind.Link, address)) is { } problem)
-                    tray!.Notify("Deck", problem);
-            },
+            address => OpenLink("The issue", address),
             appSettings.For,
             (model, app) => new NoteWindow(model, app, theme, () => windows!.OpenAppSettings(app.Descriptor.Id)),
             (title, text) => tray!.Tell(title, text),
@@ -212,6 +237,9 @@ public sealed partial class App : Application
         };
         if ((machine.DamagedCopyPath ?? appearance.DamagedCopyPath) is { } damaged)
             tray.Notify("Some Deck settings could not be read", $"Defaults are in use. The damaged file was kept as {Path.GetFileName(damaged)}.");
+        updates.BecameReady += version => tray.Notify($"Deck {version} is ready", "It is put in place the next time Deck closes or starts. To have it now, open Settings, About and updates.");
+        if (isFirstStart)
+            tray.Tell("Deck is running", $"Rest the mouse on the {machine.Current.Side.ToString().ToLowerInvariant()} edge of the screen for a moment, or press {machine.Current.ToggleShortcut}.");
         if (running.StartWithDeck() is { } refused)
             tray.Notify("The mouse mover did not start", refused);
         if (!isTestCopy)
@@ -265,9 +293,16 @@ public sealed partial class App : Application
         {
             notes.Tick();
             ShowReminders();
+            updates.Tick();
         };
         everySecond.Start();
         _ = sync.RunAsync();
+
+        void OpenLink(string name, string address)
+        {
+            if (launcher.Open(new("", name, PinKind.Link, address)) is { } problem)
+                tray!.Notify("Deck", problem);
+        }
 
         void TurnNotes() => notes.Turn(catalog.IsOn(notes.Descriptor.Id));
 
@@ -279,6 +314,22 @@ public sealed partial class App : Application
 
         void Leave()
         {
+            SaveNotes();
+            updates.ApplyAtExit();
+            Shutdown();
+        }
+
+        void RestartToUpdate()
+        {
+            SaveNotes();
+            if (updates.Restart())
+                Shutdown();
+            else
+                TurnNotes();
+        }
+
+        void SaveNotes()
+        {
             while (notes.Save() is { } problem)
             {
                 if (MessageBox.Show($"A note could not be saved.\n\n{problem}\n\nTry again? Choose No to exit without its last changes.",
@@ -287,7 +338,6 @@ public sealed partial class App : Application
             }
 
             notes.Turn(false);
-            Shutdown();
         }
 
         void ShowRunning()
@@ -331,7 +381,8 @@ public sealed partial class App : Application
 
         SettingsWindow MainWindow()
         {
-            var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root, manager, stopSwitch);
+            var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root, manager, stopSwitch,
+                new(updates, machine, RestartToUpdate, address => OpenLink("The page", address)));
             if (sync.Last is { } last)
                 settings.ShowSync(last);
             sync.Finished += settings.ShowSync;
