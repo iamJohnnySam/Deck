@@ -69,11 +69,25 @@ public sealed class NotesAppTests : IDisposable
         var created = new NotesApp(new(
             new NoteStore(store, sync, folder["data"], clock),
             new(new JsonFileStore(folder.Path, clock), "notes-layout.json"),
-            screens, new Pointer(), clock, registry.For,
+            screens, new Pointer(), clock,
+            new(new(new System.Net.Http.HttpClient(), _ => Task.FromResult<string?>(null), clock), new(registry.For(NotesApp.Description), _ => Task.FromResult<string?>(null)), folder["github"], clock, () => TimeSpan.FromMinutes(5)),
+            _ => { }, registry.For,
             (model, _) => windows[model.Id] = new FakeNote(model),
             (title, _) => told.Add(title), (title, _) => warned.Add(title)));
         created.Turn(true);
         return created;
+    }
+
+    [Fact]
+    public void A_GitHub_note_starts_large_enough_for_its_form_and_disappears_if_never_used()
+    {
+        app.Invoke("note");
+        app.Invoke("github");
+        var (id, window) = windows.Last();
+        Assert.True(window.Bounds.Width > windows.Values.First().Bounds.Width);
+        Assert.True(window.Bounds.Height >= window.Bounds.Width);
+        app.Hide(id);
+        Assert.Null(app.Store.Find(id));
     }
 
     private FakeNote New(string action = "note", string text = "hello")

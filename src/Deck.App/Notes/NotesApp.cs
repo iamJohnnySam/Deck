@@ -28,6 +28,8 @@ public sealed record NoteServices(
     IMonitorService Monitors,
     IPointerService Pointer,
     TimeProvider Clock,
+    GitHubFeeds GitHub,
+    Action<string> OpenLink,
     Func<AppDescriptor, AppSettings> Settings,
     Func<NoteViewModel, NotesApp, INoteWindow> NewWindow,
     Action<string, string> Tell,
@@ -69,8 +71,11 @@ public sealed class NotesApp : IDeckApp
         services.Monitors.Changed += PlaceAll;
     }
 
-    public AppDescriptor Descriptor { get; } = new("notes", "Sticky notes", AppKind.BuiltIn, "\uE70B",
-        [new("note", "New note"), new("checklist", "New checklist"), new("reminder", "New reminder"), new("show", "Show all notes"), new("hide", "Hide all notes")],
+    public AppDescriptor Descriptor => Description;
+
+    /// <summary>Shared, because the GitHub sign-in needs the settings before the notes exist.</summary>
+    public static AppDescriptor Description { get; } = new("notes", "Sticky notes", AppKind.BuiltIn, "\uE70B",
+        [new("note", "New note"), new("checklist", "New checklist"), new("reminder", "New reminder"), new("github", "New GitHub note"), new("show", "Show all notes"), new("hide", "Hide all notes")],
         [
             new("colour", "Colour of new notes", SettingType.Choice, SettingDefinition.Json("Yellow"), Choices: [.. NoteColours.All.Select(c => c.Name)]),
             new("font", "Font", SettingType.Choice, SettingDefinition.Json("Segoe UI"),
@@ -80,6 +85,7 @@ public sealed class NotesApp : IDeckApp
             new("days", "Days to keep deleted notes", SettingType.Number, SettingDefinition.Json(30), 1, 3650),
             new("snooze", "Snooze reminders for (minutes)", SettingType.Number, SettingDefinition.Json(10), 1, 1440),
             new("notice", "Send a Windows notification with a reminder", SettingType.Toggle, SettingDefinition.Json(true)),
+            .. GitHubSignIn.Settings,
         ]);
 
     public NoteStore Store => services.Store;
@@ -103,6 +109,7 @@ public sealed class NotesApp : IDeckApp
             case "note": New(NoteKind.Note); break;
             case "checklist": New(NoteKind.Checklist); break;
             case "reminder": New(NoteKind.Reminder); break;
+            case "github": New(NoteKind.GitHub); break;
             case "show":
                 foreach (var note in Store.Live)
                     Open(note.Id, false);
@@ -155,8 +162,11 @@ public sealed class NotesApp : IDeckApp
             return;
         if (!open.TryGetValue(id, out var shown))
         {
-            var window = services.NewWindow(new(Store, id, services.Clock), this);
-            var place = PlaceOf(id) ?? NewPlace();
+            var model = new NoteViewModel(Store, id, services.Clock);
+            if (model.IsGitHub)
+                model.GitHub = new(model, services.GitHub, services.OpenLink);
+            var window = services.NewWindow(model, this);
+            var place = PlaceOf(id) ?? NewPlace(model.IsGitHub ? 1.3 : 1);
             window.Place(NotePlacement.Fit(place.Rect(), services.Monitors.Current), place.OnTop);
             open[id] = shown = new(window) { Placed = window.Bounds };
             window.Model.IsWaiting = Due.Any(n => n.Id == id);
@@ -219,6 +229,8 @@ public sealed class NotesApp : IDeckApp
     {
         var now = services.Clock.GetLocalNow();
         CommitAll();
+        foreach (var shown in open.Values.ToList())
+            shown.Window.Model.GitHub?.Tick();
         if (placesUnsaved)
             SavePlaces();
         if (Store.HasUnsaved && now >= nextSave)
@@ -315,8 +327,10 @@ public sealed class NotesApp : IDeckApp
 
     private void CloseWindow(string id)
     {
-        if (open.Remove(id, out var shown))
-            shown.Window.Close();
+        if (!open.Remove(id, out var shown))
+            return;
+        shown.Window.Model.GitHub?.Dispose();
+        shown.Window.Close();
     }
 
     private void CommitAll()
@@ -381,11 +395,11 @@ public sealed class NotesApp : IDeckApp
     }
 
     /// <summary>In the middle of the screen in use, a step away from any note already there.</summary>
-    private NotePlace NewPlace()
+    private NotePlace NewPlace(double scale)
     {
         var monitors = services.Monitors.Current;
         var monitor = monitors.FirstOrDefault(m => m.Bounds.Contains(services.Pointer.Position)) ?? monitors.FirstOrDefault(m => m.IsPrimary) ?? monitors[0];
-        var (size, step, area) = ((int)(280 * monitor.Scale), (int)(32 * monitor.Scale), monitor.WorkArea);
+        var (size, step, area) = ((int)(280 * scale * monitor.Scale), (int)(32 * monitor.Scale), monitor.WorkArea);
         var (x, y) = (area.X + (area.Width - size) / 2, area.Y + (area.Height - size) / 3);
         for (var i = 0; i < 12 && open.Values.Any(o => Math.Abs(o.Window.Bounds.X - x) < step / 2 && Math.Abs(o.Window.Bounds.Y - y) < step / 2); i++)
             (x, y) = (x + step, y + step);

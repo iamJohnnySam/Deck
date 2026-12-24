@@ -37,7 +37,10 @@ public sealed partial class NoteWindow : Window, INoteWindow
         (Model, this.app, this.theme, this.openSettings) = (model, app, theme, openSettings);
         InitializeComponent();
         DataContext = model;
-        Words.Visibility = model.IsChecklist ? Visibility.Collapsed : Visibility.Visible;
+        Words.Visibility = HasText ? Visibility.Visible : Visibility.Collapsed;
+        Issues.Visibility = model.IsGitHub ? Visibility.Visible : Visibility.Collapsed;
+        if (model.IsGitHub)
+            (MinWidth, MinHeight) = (260, 280);
         ShowText();
         ShowLook();
         ShowFont();
@@ -68,6 +71,8 @@ public sealed partial class NoteWindow : Window, INoteWindow
 
     public NoteViewModel Model { get; }
 
+    private bool HasText => !Model.IsChecklist && !Model.IsGitHub;
+
     PixelRect INoteWindow.Bounds => !isClosing && NativeMethods.GetWindowRect(handle, out var r) ? new(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : default;
 
     public void Place(PixelRect place, bool onTop)
@@ -92,6 +97,8 @@ public sealed partial class NoteWindow : Window, INoteWindow
         Activate();
         if (Model.IsChecklist)
             FocusLine(Model.Items.LastOrDefault() ?? Model.AddItem());
+        else if (Model.IsGitHub)
+            Issues.TakeFocus();
         else
             Words.Focus();
     }
@@ -178,7 +185,7 @@ public sealed partial class NoteWindow : Window, INoteWindow
         Words.FontSize = Words.Document.FontSize = FontSize;
     }
 
-    private void ShowFormats() => Formats.Visibility = IsActive && !Model.IsChecklist ? Visibility.Visible : Visibility.Collapsed;
+    private void ShowFormats() => Formats.Visibility = IsActive && HasText ? Visibility.Visible : Visibility.Collapsed;
 
     private void OnShortcut(object sender, KeyEventArgs e)
     {
@@ -207,6 +214,9 @@ public sealed partial class NoteWindow : Window, INoteWindow
 
     private void OnDone(object sender, RoutedEventArgs e) => app.Done(Model.Id);
     private void OnSnooze(object sender, RoutedEventArgs e) => app.Snooze(Model.Id);
+    private void OnRefreshIssues(object sender, RoutedEventArgs e) => Model.GitHub?.RefreshCommand.Execute(null);
+    private void OnOpenRepository(object sender, RoutedEventArgs e) => Model.GitHub?.OpenRepositoryCommand.Execute(null);
+    private void OnChangeRepository(object sender, RoutedEventArgs e) => Model.GitHub?.ChangeRepositoryCommand.Execute(null);
     private void OnStrike(object sender, RoutedEventArgs e) => Strike();
     private void OnNew(object sender, RoutedEventArgs e) => app.New(Model.Note.Kind);
     private void OnHide(object sender, RoutedEventArgs e) => app.Hide(Model.Id);
@@ -234,6 +244,8 @@ public sealed partial class NoteWindow : Window, INoteWindow
         items["Stay on top"].IsChecked = app.IsOnTop(Model.Id);
         items["Hide ticked lines"].IsChecked = Model.HideDone;
         items["Hide ticked lines"].Visibility = Model.IsChecklist ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var header in (string[])["Refresh issues", "Open the repository's issues", "Change repository"])
+            items[header].Visibility = Model.GitHub is { HasRepository: true } ? Visibility.Visible : Visibility.Collapsed;
         var colours = items["Colour"];
         colours.Items.Clear();
         foreach (var colour in NoteColours.All)
