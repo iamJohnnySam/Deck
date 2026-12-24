@@ -135,6 +135,23 @@ public sealed class NoteStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Answering_a_reminder_on_two_pcs_does_not_double_it()
+    {
+        var note = Write(a, "call");
+        a.Notes.Update(note.Id, n => Reminders.Set(n, new(2026, 1, 1, 9, 0, 0), Repeat.Daily));
+        a.Notes.Flush();
+        await a.Run();
+        await b.Run();
+        a.Notes.Update(note.Id, n => Reminders.Done(n, clock.Now));
+        b.Notes.Update(note.Id, n => Reminders.Snooze(n, clock.Now.AddMinutes(10)));
+        a.Notes.Flush();
+        b.Notes.Flush();
+        await a.Run();
+        await b.Run();
+        Assert.Single(b.Notes.Live);
+    }
+
+    [Fact]
     public async Task A_change_from_another_pc_is_shown()
     {
         var note = Write(a, "start");
@@ -190,6 +207,14 @@ public sealed class NoteStoreTests : IDisposable
         Assert.Null(b.Notes.Find(note.Id));
         b.Restart();
         Assert.Empty(b.Notes.Live);
+    }
+
+    [Fact]
+    public async Task A_note_deleted_before_it_was_ever_saved_does_not_stop_the_sync()
+    {
+        var note = a.Notes.Create(NoteKind.Note, "Yellow");
+        a.Notes.DeleteForever(note.Id);
+        Assert.Null((await a.Run()).Error);
     }
 
     [Fact]

@@ -67,7 +67,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
             var current = LoadState();
             current.Deletions[file] = clock.GetUtcNow().UtcDateTime;
             SaveState(current);
-            File.Delete(Path.Combine(localRoot, file));
+            DeleteIfThere(Path.Combine(localRoot, file));
         }
     }
 
@@ -166,7 +166,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
             if (local is null && !changedElsewhere)
             {
                 AtomicFile.Write(markerPath, JsonSerializer.SerializeToUtf8Bytes(new Deletion(deletedHere), JsonFileStore.Options));
-                File.Delete(sharedPath);
+                DeleteIfThere(sharedPath);
                 SetHash(file, null);
                 ClearDeletion(file);
                 return;
@@ -182,7 +182,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
             var localIsNewer = local?.Modified > deletedAt && local.Hash != baseline;
             if (!sharedIsNewer && !localIsNewer)
             {
-                File.Delete(sharedPath);
+                DeleteIfThere(sharedPath);
                 lock (localGate)
                 {
                     // Saved again since it was read, so it is newer than the deletion. The next sync sends it.
@@ -190,7 +190,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
                         return;
                     if (local is not null)
                     {
-                        File.Delete(localPath);
+                        DeleteIfThere(localPath);
                         results.Updated.Add(file);
                     }
                 }
@@ -199,7 +199,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
                 return;
             }
 
-            File.Delete(markerPath);
+            DeleteIfThere(markerPath);
         }
 
         if (local is null && shared is null)
@@ -285,6 +285,13 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         stream.CopyTo(memory);
         var content = memory.ToArray();
         return new(content, Convert.ToHexString(SHA256.HashData(content)), File.GetLastWriteTimeUtc(path));
+    }
+
+    // File.Delete accepts a missing file, but not a missing folder.
+    private static void DeleteIfThere(string path)
+    {
+        if (File.Exists(path))
+            File.Delete(path);
     }
 
     private static IEnumerable<string> FindFiles(string root)

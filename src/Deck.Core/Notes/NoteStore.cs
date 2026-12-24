@@ -33,6 +33,9 @@ public sealed class NoteStore
     /// <summary>Raised with the id of a note that was added, changed or removed.</summary>
     public event Action<string>? Changed;
 
+    /// <summary>Raised when a note changed in two places and the other version became a note of its own.</summary>
+    public event Action? KeptBoth;
+
     /// <summary>Newest change first.</summary>
     public IReadOnlyList<Note> Live => [.. notes.Values.Where(n => n.DeletedAt is null).OrderByDescending(n => n.Changed)];
 
@@ -109,8 +112,8 @@ public sealed class NoteStore
             if (unsaved.Contains(id))
             {
                 // It was being edited here, so the edit stays and what arrived becomes a note beside it.
-                if (onDisk is { DeletedAt: null } && !IsSame(onDisk, notes[id]))
-                    AddOtherVersion(onDisk);
+                if (onDisk is { DeletedAt: null })
+                    AddOtherVersion(onDisk, notes[id]);
             }
             else if (onDisk is not null)
             {
@@ -133,7 +136,7 @@ public sealed class NoteStore
             try
             {
                 if (JsonSerializer.Deserialize<Note>(File.ReadAllText(copy), JsonFileStore.Options) is { DeletedAt: null } note)
-                    AddOtherVersion(note);
+                    AddOtherVersion(note, Find(Path.GetFileName(copy).Split('.')[0]));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -160,7 +163,15 @@ public sealed class NoteStore
         return Text(a) == Text(b);
     }
 
-    private void AddOtherVersion(Note note) => Add(note with { Title = $"{note.Name} (other version)" });
+    /// <summary>Skipped when only its looks or a reminder's state differ, so that answering a reminder on two PCs does not double it.</summary>
+    private void AddOtherVersion(Note note, Note? kept)
+    {
+        static Note Content(Note n) => new() { Title = n.Title, Text = n.Text, Items = n.Items, Start = n.Start, Repeat = n.Repeat };
+        if (kept is { DeletedAt: null } && IsSame(Content(note), Content(kept)))
+            return;
+        Add(note with { Title = $"{note.Name} (other version)" });
+        KeptBoth?.Invoke();
+    }
 
     private Note Add(Note note)
     {

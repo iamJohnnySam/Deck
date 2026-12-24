@@ -1,0 +1,58 @@
+<UserControl x:Class="Deck.App.Notes.NotesPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:n="clr-namespace:Deck.App.Notes">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <n:PaperBrush x:Key="Paper" />
+            <Style x:Key="RowButton" TargetType="Button">
+                <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="8" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <DockPanel>
+        <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,10">
+            <Button Content="Note" HorizontalAlignment="Stretch" Margin="0,0,3,0" Command="{Binding NewCommand}" CommandParameter="Note" AutomationProperties.Name="New note" />
+            <Button Content="Checklist" HorizontalAlignment="Stretch" Margin="3,0" Command="{Binding NewCommand}" CommandParameter="Checklist" AutomationProperties.Name="New checklist" />
+            <Button Content="Reminder" HorizontalAlignment="Stretch" Margin="3,0,0,0" Command="{Binding NewCommand}" CommandParameter="Reminder" AutomationProperties.Name="New reminder" />
+        </UniformGrid>
+        <TextBox DockPanel.Dock="Top" Margin="0,0,0,10" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search notes" ToolTip="Search notes" />
+        <Button DockPanel.Dock="Bottom" Margin="0,10,0,0" Content="{Binding BinText}" Command="{Binding ToggleBinCommand}" />
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,0,8,2">
+                            <Button x:Name="Remove" DockPanel.Dock="Right" Style="{StaticResource RowButton}" FontFamily="{StaticResource IconFont}" Content="&#xE74D;" ToolTip="Move to bin"
+                                    Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                            <Button x:Name="Use" Style="{StaticResource RowButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip="Open note" AutomationProperties.Name="{Binding Name}"
+                                    Command="{Binding DataContext.UseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Left" Width="14" Height="14" CornerRadius="3" Margin="0,0,10,0" BorderThickness="1" BorderBrush="{DynamicResource Muted}" Background="{Binding Colour, Converter={StaticResource Paper}}" />
+                                    <StackPanel>
+                                        <TextBlock x:Name="NoteName" Text="{Binding Name}" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Style="{StaticResource Hint}" Text="{Binding Detail}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Button>
+                        </DockPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                                <Setter TargetName="NoteName" Property="FontWeight" Value="SemiBold" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsInBin}" Value="True">
+                                <Setter TargetName="Remove" Property="ToolTip" Value="Delete for good" />
+                                <Setter TargetName="Use" Property="ToolTip" Value="Put back" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
