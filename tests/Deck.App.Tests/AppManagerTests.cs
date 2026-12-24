@@ -178,6 +178,35 @@ public sealed class AppManagerTests : IDisposable
     }
 
     [Fact]
+    public async Task Deleting_data_works_when_the_app_saved_nothing_on_this_pc()
+    {
+        await Add(Source());
+        folder.Write("deck/apps-live/timer.json", "{}");
+        Assert.False(Directory.Exists(folder["deck/apps-local"]));
+        Assert.Null(manager.Remove("timer", deleteData: true));
+        Assert.False(folder.Has("deck/apps-live/timer.json"));
+    }
+
+    [Fact]
+    public async Task Removal_says_what_happens_on_other_pcs_and_to_passwords()
+    {
+        await Add(Source());
+        using var review = AppReviewViewModel.ForRemoval(manager, "timer");
+        Assert.Contains("passwords", review.Text);
+        Assert.Contains("other PCs", review.Option);
+    }
+
+    [Fact]
+    public async Task Update_leaves_an_app_that_is_off_turned_off()
+    {
+        await Add(Source());
+        catalog.SetEnabled("timer", false);
+        await Add(Source("2.0.0"));
+        Assert.False(catalog.IsOn("timer"));
+        Assert.False(catalog.NeedsApproval("timer"));
+    }
+
+    [Fact]
     public async Task Approval_turns_a_waiting_app_on()
     {
         await Add(Source());

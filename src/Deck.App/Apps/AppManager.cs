@@ -34,9 +34,12 @@ public sealed class AppManager(AppLibrary library, AppCatalog catalog, AppSettin
     {
         try
         {
-            var installed = library.Install(package);
-            catalog.Put(create(installed));
-            catalog.Approve(installed.Manifest.Id);
+            var id = package.Manifest.Id;
+            var wasOff = catalog.All.Any(a => a.Descriptor.Id == id) && !catalog.StateOf(id).Enabled;
+            catalog.Put(create(library.Install(package)));
+            catalog.Approve(id);
+            if (wasOff)
+                catalog.SetEnabled(id, false);
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -81,8 +84,8 @@ public sealed class AppManager(AppLibrary library, AppCatalog catalog, AppSettin
             foreach (var file in found.Union(usual, StringComparer.OrdinalIgnoreCase).ToList())
                 sync.Delete(file);
             Directory.Delete(folder, recursive: true);
-            foreach (var local in new[] { paths.AppsLocal, paths.AppsLive })
-                File.Delete(Path.Combine(local, $"{app.Id}.json"));
+            foreach (var local in new[] { paths.AppsLocal, paths.AppsLive }.Select(f => Path.Combine(f, $"{app.Id}.json")).Where(File.Exists))
+                File.Delete(local);
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception)

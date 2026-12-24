@@ -2,6 +2,7 @@
 (() => {
   // Direct connections would go around the list of allowed hosts.
   for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "WebTransport"]) delete window[name];
+  delete Navigator.prototype.serviceWorker;
   if (window !== window.top) return;
 
   const view = window.chrome.webview;

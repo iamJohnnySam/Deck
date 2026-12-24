@@ -24,6 +24,8 @@ There are two kinds. A **panel** app is a web page inside Deck that can only sav
 
 ## Build and run
 
+Panel apps use Microsoft Edge WebView2, which is part of Windows 11 and most Windows 10 PCs.
+
 You need Windows 11 or 10 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Deck.Core.Settings;
@@ -71,7 +72,7 @@ public sealed partial record AppManifest(
 
             return new(
                 id ?? "",
-                Text(root, "name", "name", 60) ?? "",
+                Name(root),
                 Text(root, "version", "version", 40) ?? "",
                 Text(root, "author", "author", 100, required: false) ?? "",
                 kind ?? AppKind.Panel,
@@ -86,6 +87,14 @@ public sealed partial record AppManifest(
                 Words(root, "network", h => h.Length <= 253 && HostName().IsMatch(h), "network may only list full host names in lowercase, such as api.example.com."),
                 Actions(root),
                 Settings(root));
+        }
+
+        private string Name(JsonElement root)
+        {
+            var name = Text(root, "name", "name", 60) ?? "";
+            if (name.Equals("Deck", StringComparison.OrdinalIgnoreCase))
+                Problems.Add("name must not be Deck, so nobody takes the app for Deck itself.");
+            return name;
         }
 
         private AppKind? Refuse(string problem)
@@ -104,11 +113,15 @@ public sealed partial record AppManifest(
             }
 
             var text = value.ValueKind == JsonValueKind.String ? value.GetString()!.Trim() : "";
-            if (text.Length > 0 && text.Length <= longest && !text.Any(char.IsControl))
+            if (text.Length > 0 && text.Length <= longest && !text.Any(IsInvisible))
                 return text;
-            Problems.Add($"{shownAs} must be text of 1 to {longest} characters.");
+            Problems.Add($"{shownAs} must be text of 1 to {longest} characters, with no invisible ones.");
             return null;
         }
+
+        /// <summary>These could make one name look like another.</summary>
+        private static bool IsInvisible(char c) => char.GetUnicodeCategory(c) is UnicodeCategory.Control or UnicodeCategory.Format
+            or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
 
         private string? FilePath(JsonElement root, string name, bool required, string[] endings)
         {

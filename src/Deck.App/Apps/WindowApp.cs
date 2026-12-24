@@ -57,7 +57,9 @@ public sealed class WindowApp(InstalledApp app, WindowServices deck) : IDeckApp,
 
     private ProcessStartInfo Prepare(string? actionId)
     {
-        var data = Path.GetFullPath(Path.Combine(deck.DataFolder, "apps", app.Manifest.Id));
+
+        // Apart from the folder Deck keeps the app's settings in, so neither can overwrite the other.
+        var data = Path.GetFullPath(Path.Combine(deck.DataFolder, "apps", app.Manifest.Id, "files"));
         Directory.CreateDirectory(data);
         var program = Path.GetFullPath(Path.Combine(app.Folder, app.Manifest.Entry));
         var start = new ProcessStartInfo(program)

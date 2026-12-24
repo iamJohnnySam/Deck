@@ -13,6 +13,7 @@ public sealed class ShortcutManager
     private readonly AppCatalog catalog;
     private readonly Action toggleToolbar;
     private readonly Action<string> openApp;
+    private HashSet<string> known = [];
 
     public ShortcutManager(IHotkeyService hotkeys, LiveSettings<MachineSettings> machine, AppCatalog catalog, Action toggleToolbar, Action<string> openApp)
     {
@@ -57,7 +58,11 @@ public sealed class ShortcutManager
     {
         List<string> unavailable = [];
         var visible = catalog.Visible.Select(a => a.Descriptor.Id).ToHashSet();
-        foreach (var id in catalog.All.Select(a => a.Descriptor.Id))
+        var all = catalog.All.Select(a => a.Descriptor.Id).ToHashSet();
+        foreach (var gone in known.Except(all))
+            hotkeys.Unregister(Key(gone));
+        known = all;
+        foreach (var id in all)
         {
             if (visible.Contains(id) && catalog.StateOf(id).Shortcut is { } shortcut)
             {

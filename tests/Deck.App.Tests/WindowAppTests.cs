@@ -51,7 +51,7 @@ public sealed class WindowAppTests : IDisposable
 
     private string[] Output()
     {
-        var file = folder["data dir/apps/hello/out.txt"];
+        var file = folder["data dir/apps/hello/files/out.txt"];
         string[]? lines = null;
 
         // The script may still hold the file for a moment after it appears.
@@ -85,7 +85,7 @@ public sealed class WindowAppTests : IDisposable
         Assert.Contains("DECK_THEME=dark", lines);
         Assert.Contains("DECK_ACCENT=#112233", lines);
         Assert.Contains("DECK_SECRETS=Deck test", lines);
-        Assert.Contains($"DECK_DATA_FOLDER={Path.GetFullPath(folder["data dir/apps/hello"])}", lines);
+        Assert.Contains($"DECK_DATA_FOLDER={Path.GetFullPath(folder["data dir/apps/hello/files"])}", lines);
         Assert.Contains($"DECK_SETTINGS_FILE={Path.GetFullPath(folder["live/hello.json"])}", lines);
         Assert.Contains(lines, l => l.StartsWith("DECK_EXE=", StringComparison.Ordinal));
         Assert.DoesNotContain("hush", string.Join("", lines) + folder.Read("live/hello.json"));

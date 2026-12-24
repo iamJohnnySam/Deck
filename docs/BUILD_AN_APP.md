@@ -78,7 +78,7 @@ Prefer `panel`. People can see what it may do, and it cannot do more.
 |---|---|---|
 | `manifestVersion` | Yes | `1` |
 | `id` | Yes | Lowercase letters, digits, dots and hyphens, up to 64 characters. Use a name you own, such as `com.example.timer`. Never change it: updates and saved data depend on it |
-| `name` | Yes | Up to 60 characters |
+| `name` | Yes | Up to 60 characters, and not `Deck` |
 | `version` | Yes | Text, such as `1.0.0` |
 | `author` | No | Up to 100 characters |
 | `type` | Yes | `panel` or `window` |
@@ -133,7 +133,7 @@ Deck adds `window.deck` before your code runs, so there is nothing to import. Ev
 | `deck.notify(title, text)` | Shows a Windows notification. At most 10 a minute |
 | `deck.openLink(address)` | Opens an `https` or `http` address in the user's browser |
 | `deck.onAction(id => ...)` | Runs when the user picks one of your `actions`. Deck opens the app first if it is closed |
-| `deck.theme()`, `deck.onThemeChange(theme => ...)` | The colours below, plus `mode`: `light` or `dark` |
+| `deck.theme()`, `deck.onThemeChange(theme => ...)` | A promise of the colours below, plus `mode`: `light` or `dark`. You rarely need it, because the CSS variables below are kept up to date for you |
 
 ### Colours
 
@@ -143,14 +143,22 @@ Use these CSS variables and your app matches every Deck theme, live: `--deck-bac
 
 - Reach any address that is not in `network`. Only `https` and `wss` work.
 - Load scripts from the internet. Put libraries inside your folder.
-- Use `eval`, frames, form submission, pop-up windows, downloads, the camera, the microphone, location or the clipboard.
+- Use `eval`, WebAssembly, service workers, frames, form submission, pop-up windows, downloads, the camera, the microphone, location or the clipboard.
 - Keep data in cookies, `localStorage` or IndexedDB. They are cleared. Use `deck.storage`.
 
 ### Good to know
 
-- The panel is about 340 pixels wide and as tall as the screen.
-- Your page loads when it is first opened and keeps running while the panel is closed. To measure time, save when something ends rather than counting seconds.
+- The panel is about 340 pixels wide and as tall as the screen. Deck adds the title, the close button and a margin, so your page needs none. A longer page scrolls.
+- Your page loads when it is first opened and keeps running while the panel is closed. After Deck restarts, it runs again only once the user opens it, so reminders wait until then.
+- Timers slow down while the panel is closed, to as little as once a minute, and stop while the PC sleeps. Save the time when something ends and compare it with the clock. Do not count seconds.
+- Changing a setting does not reload the page. Updating the app does. Save as you go, because nothing announces that the page is closing.
+- Settings are changed by the user, in the window Deck makes: right-click the app, then **Settings...**. An app can read them but not change them. Until the user changes one, you get its default.
+- An action picked while the app is closed waits until your code calls `deck.onAction`.
+- Data in `deck.storage` also follows the user to their other PCs, but an open page is not told when it changes. If two PCs change it at the same time, Deck keeps a copy of both files and uses one.
+- Styles and scripts may be inside the HTML or in their own files.
+- Windows decides when a notification appears, for example during Do not disturb. Clicking one does nothing in your app.
 - A server you call must allow requests from web pages (CORS).
+- Deck connects directly, so apps that use the internet do not work on networks that require a proxy.
 
 ## Window apps
 
@@ -159,14 +167,14 @@ Deck starts `entry` in the app's folder and tells it what it needs through envir
 | Variable | What it holds |
 |---|---|
 | `DECK_APP_ID` | The app's `id` |
-| `DECK_DATA_FOLDER` | A folder for your data. Files ending in `.json` follow the user to other PCs |
+| `DECK_DATA_FOLDER` | A folder for your data. Files ending in `.json` follow the user to other PCs. They must hold valid JSON, or Deck sets them aside as damaged |
 | `DECK_SETTINGS_FILE` | A JSON file with every setting except secrets. It is rewritten when the user changes one |
 | `DECK_THEME`, `DECK_ACCENT` | `light` or `dark`, and a colour such as `#1583B5` |
 | `DECK_EXE` | Deck itself. Run it with `--get-secret <key>` to read a secret from its output |
 | `DECK_SECRETS` | Used by `--get-secret`. Leave it as it is |
 
 - When the user picks an action, Deck starts `entry` with `--deck-action <id>`, even if the app is already open. Pass the action to the open copy yourself.
-- Opening an app that is already running brings its window forward.
+- Opening an app that is already running brings its window forward. For this to work, a `.cmd` file must wait for the program: do not use `start`.
 - To use Python, PowerShell or anything else, start it from a `.cmd` file. Say in your app's description what the user has to install.
 - Never write secrets to files or logs.
 
@@ -176,7 +184,7 @@ Deck starts `entry` in the app's folder and tells it what it needs through envir
 2. Look at it in a light and a dark theme.
 3. Change each setting while the app is open, and use each action from the right-click menu.
 4. Close Deck, start it again and check that your data is still there.
-5. Zip the folder. An app may hold up to 2,000 files.
+5. Zip the folder. An app may hold up to 2,000 files and 200 MB.
 
 To update an app, raise `version` and add it again. Settings and data stay.
 

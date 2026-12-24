@@ -70,7 +70,7 @@ public sealed class PanelView : Grid, IDisposable
         Children.Add(view);
         try
         {
-            var environment = await browser.GetAsync();
+            var environment = await browser.GetAsync(app.Manifest);
             if (view != web)
                 return;
             var options = environment.CreateCoreWebView2ControllerOptions();
@@ -150,7 +150,9 @@ public sealed class PanelView : Grid, IDisposable
     private void Answer(CoreWebView2WebResourceRequestedEventArgs e, CoreWebView2Environment environment)
     {
         var known = Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var uri);
-        if (!known || !ContentPolicy.IsAllowed(uri!, app.Manifest))
+
+        // A service worker could answer in place of Deck and leave the page without its content policy.
+        if (!known || !ContentPolicy.IsAllowed(uri!, app.Manifest) || e.Request.Headers.Contains("Service-Worker"))
         {
             e.Response = environment.CreateWebResourceResponse(null, 403, "Not allowed", "");
             return;
@@ -199,7 +201,7 @@ public sealed class PanelView : Grid, IDisposable
             return;
         log.Error($"{app.Manifest.Id} stopped: {e.ProcessFailedKind}");
         if (browserStopped)
-            browser.Forget();
+            browser.Forget(app.Manifest);
 
         // The page cannot be taken down from inside its own event.
         Dispatcher.BeginInvoke(() => Explain($"{app.Manifest.Name} stopped working."));

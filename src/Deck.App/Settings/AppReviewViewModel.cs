@@ -63,8 +63,8 @@ public sealed partial class AppReviewViewModel : ObservableObject, IDisposable
         var review = new AppReviewViewModel($"Remove {app.Name}?")
         {
             About = app.About,
-            Text = "Its settings and saved data are kept, in case you add it again.",
-            Option = "Also delete its settings and saved data, here and in your save folder. This cannot be undone.",
+            Text = "Its settings, saved data and passwords are kept, in case you add it again.",
+            Option = "Also delete its settings, saved data and passwords here, and its settings and saved data in your save folder and on your other PCs. This cannot be undone.",
             ConfirmLabel = "Remove",
         };
         review.confirm = () => manager.Remove(id, review.OptionChosen);

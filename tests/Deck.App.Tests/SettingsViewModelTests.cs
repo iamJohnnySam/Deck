@@ -126,6 +126,16 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Shortcut_of_a_removed_app_is_free_again()
+    {
+        catalog.Put(new FakeApp("extra", kind: AppKind.Panel));
+        catalog.Approve("extra");
+        Assert.Null(shortcuts.SetApp("extra", "Ctrl+Alt+E"));
+        catalog.Remove("extra");
+        Assert.Null(shortcuts.SetApp("clock", "Ctrl+Alt+E"));
+    }
+
+    [Fact]
     public void Windows_of_a_removed_app_are_closed()
     {
         var made = new List<FakeWindow>();
