@@ -30,6 +30,13 @@ public sealed partial record AppDescriptor(
     private static partial Regex ReservedName();
 }
 
+/// <summary>An app that opens its own window instead of a panel.</summary>
+public interface ILaunchedApp
+{
+    /// <summary>Starts the app, or brings it forward. Returns a message for the user when it could not.</summary>
+    string? Launch(AppSettings settings, string? actionId);
+}
+
 public interface IDeckApp
 {
     AppDescriptor Descriptor { get; }

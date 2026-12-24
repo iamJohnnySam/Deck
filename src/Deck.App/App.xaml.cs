@@ -37,6 +37,20 @@ public sealed partial class App : Application
 
     private void Start(StartupEventArgs e)
     {
+        // A window app asking for one of its secrets. Nothing else of Deck starts.
+        var secretArgument = Array.IndexOf(e.Args, SecretCommand.Argument);
+        if (secretArgument >= 0)
+        {
+            using var output = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false));
+            Shutdown(SecretCommand.Run(
+                e.Args.ElementAtOrDefault(secretArgument + 1),
+                Environment.GetEnvironmentVariable("DECK_APP_ID"),
+                Environment.GetEnvironmentVariable(SecretCommand.PrefixVariable),
+                prefix => new CredentialStore(prefix),
+                output));
+            return;
+        }
+
         // A separate data folder keeps a test copy apart from the real one, and out of Windows startup.
         var folderArgument = Array.IndexOf(e.Args, "--data-folder");
         var isTestCopy = folderArgument >= 0 && folderArgument + 1 < e.Args.Length;
@@ -66,8 +80,9 @@ public sealed partial class App : Application
         var folderSync = new SaveFolderSync(paths.Data, paths.Baseline, clock);
         dataStore.Damaged += folderSync.Forget;
         var appearance = new LiveSettings<AppearanceSettings>(dataStore, "appearance.json");
+        var secretPrefix = isTestCopy ? "Deck test copy" : "Deck";
         var appSettings = new AppSettingsRegistry(dataStore, new JsonFileStore(paths.AppsLocal, clock),
-            new CredentialStore(isTestCopy ? "Deck test copy" : "Deck"));
+            new CredentialStore(secretPrefix));
 
         sync = new SyncRunner(folderSync, machine, log);
         dataStore.Saved += _ => sync.RequestSoon();
@@ -122,8 +137,11 @@ public sealed partial class App : Application
         disposables.Push(tray);
         var panels = new PanelServices(new PanelBrowser(Path.Combine(paths.Root, "webview")), dataStore, theme, launcher, tray.Tell, clock, log);
         var library = new AppLibrary(Path.Combine(paths.Root, "apps"));
-        foreach (var added in library.All.Where(a => a.Manifest.Kind == AppKind.Panel && catalog.All.All(own => own.Descriptor.Id != a.Manifest.Id)))
-            catalog.Put(new PanelApp(added, panels));
+        var programs = new WindowServices(paths.Data, Path.Combine(paths.Root, "apps-live"), secretPrefix, () => (theme.IsDark ? "dark" : "light", appearance.Current.Accent));
+        foreach (var added in library.All.Where(a => catalog.All.All(own => own.Descriptor.Id != a.Manifest.Id)))
+            catalog.Put(Create(added));
+
+        IDeckApp Create(InstalledApp added) => added.Manifest.Kind == AppKind.Window ? new WindowApp(added, programs) : new PanelApp(added, panels);
 
         instance.OnSignal(() => Dispatcher.BeginInvoke(Open));
 

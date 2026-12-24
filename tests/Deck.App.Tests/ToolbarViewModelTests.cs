@@ -101,6 +101,37 @@ public sealed class ToolbarViewModelTests : IDisposable
         Assert.Equal((null, "\uE8A5"), (Item().Picture, Item().Glyph));
     }
 
+    private sealed class FakeWindowApp(string? problem) : IDeckApp, ILaunchedApp
+    {
+        public List<string?> Launches { get; } = [];
+        public AppDescriptor Descriptor { get; } = new("win", "Win", AppKind.Window, "", [new("go", "Go")], []);
+        public object CreatePanel(AppSettings settings) => throw new NotSupportedException();
+        public void Invoke(string actionId) => throw new NotSupportedException();
+
+        public string? Launch(AppSettings settings, string? actionId)
+        {
+            Launches.Add(actionId);
+            return problem;
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("It would not start.")]
+    public void Window_app_is_started_without_a_panel(string? problem)
+    {
+        var app = new FakeWindowApp(problem);
+        catalog.Put(app);
+        catalog.Approve("win");
+        vm.ActivateApp("win");
+        var item = vm.Apps.Single(a => a.Id == "win");
+        vm.RunMenu(item, item.Menu.Single(m => m.Command == MenuCommand.Action));
+        Assert.Equal([null, "go"], app.Launches);
+        Assert.Null(vm.Panel);
+        Assert.Equal(problem, vm.Message);
+        Assert.Equal(problem is null ? 2 : 0, closeRequests);
+    }
+
     [Fact]
     public void Item_picked_in_a_file_window_is_pinned_at_once()
     {

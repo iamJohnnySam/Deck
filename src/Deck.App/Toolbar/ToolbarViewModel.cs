@@ -95,6 +95,12 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
         try
         {
+            if (app is ILaunchedApp program)
+            {
+                Start(program, app, null);
+                return;
+            }
+
             if (!panels.TryGetValue(id, out var panel))
                 panels[id] = panel = (app, app.CreatePanel(appSettings.For(app.Descriptor)));
             (Panel, PanelTitle, selectedApp) = (panel.View, app.Descriptor.Name, id);
@@ -203,12 +209,23 @@ public sealed partial class ToolbarViewModel : ObservableObject
             ShowApp(appId);
         try
         {
-            app.Invoke(actionId);
+            if (app is ILaunchedApp program)
+                Start(program, app, actionId);
+            else
+                app.Invoke(actionId);
         }
         catch (Exception e)
         {
             Message = $"{app.Descriptor.Name} could not do that: {e.Message}";
         }
+    }
+
+    private void Start(ILaunchedApp program, IDeckApp app, string? actionId)
+    {
+        ClosePanel();
+        Message = program.Launch(appSettings.For(app.Descriptor), actionId);
+        if (Message is null)
+            CloseRequested?.Invoke();
     }
 
     private void UsePin(string id, Func<PinnedItem, string?> use)
