@@ -12,7 +12,7 @@ public sealed record SyncReport(SyncState State, IReadOnlyList<string> UpdatedLo
 /// Keeps the local working copy and the save folder the same. A missing file is never read as a deletion:
 /// only <see cref="Delete"/> removes files, by leaving a dated marker for other PCs.
 /// </summary>
-public sealed class SaveFolderSync(string localRoot, string baselineFile, TimeProvider clock)
+public sealed class SaveFolderSync(string localRoot, string baselineFile, TimeProvider clock, JsonFileStore? localStore = null)
 {
     private const string ConflictMarker = ".conflict-";
     private const string DeletedFolder = ".deck/deleted";
@@ -23,6 +23,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
 
     private readonly SemaphoreSlim oneAtATime = new(1, 1);
     private readonly Lock stateGate = new();
+    private readonly Lock localGate = localStore?.Gate ?? new();
     private State? state;
 
     private sealed record State
@@ -182,10 +183,16 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
             if (!sharedIsNewer && !localIsNewer)
             {
                 File.Delete(sharedPath);
-                if (local is not null)
+                lock (localGate)
                 {
-                    File.Delete(localPath);
-                    results.Updated.Add(file);
+                    // Saved again since it was read, so it is newer than the deletion. The next sync sends it.
+                    if (Read(localPath)?.Hash != local?.Hash)
+                        return;
+                    if (local is not null)
+                    {
+                        File.Delete(localPath);
+                        results.Updated.Add(file);
+                    }
                 }
 
                 SetHash(file, null);
@@ -240,9 +247,13 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         void TakeShared()
         {
             // Skip if the file changed or was deleted since it was read; the next sync handles it.
-            if (Read(localPath)?.Hash != local?.Hash || PendingDeletion(file) is not null)
-                return;
-            Put(localPath, shared);
+            lock (localGate)
+            {
+                if (Read(localPath)?.Hash != local?.Hash || PendingDeletion(file) is not null)
+                    return;
+                Put(localPath, shared);
+            }
+
             SetHash(file, shared.Hash);
             results.Updated.Add(file);
         }
@@ -286,7 +297,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
             .Select(f => Normalise(Path.GetRelativePath(root, f)));
     }
 
-    private static bool IsSettingsFile(string path)
+    internal static bool IsSettingsFile(string path)
     {
         var name = Path.GetFileName(path);
         return name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
@@ -296,7 +307,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
 
     private static string Normalise(string path) => path.Replace('\\', '/');
 
-    private static bool IsJson(byte[] content)
+    internal static bool IsJson(byte[] content)
     {
         try
         {

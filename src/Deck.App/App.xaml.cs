@@ -78,7 +78,7 @@ public sealed partial class App : Application
         var machine = new LiveSettings<MachineSettings>(machineStore, "machine.json");
         if (isTestCopy && machine.Current.SaveFolder == MachineSettings.DefaultSaveFolder)
             machine.Update(m => m with { SaveFolder = Path.Combine(paths.Root, "save-folder"), StartWithWindows = false });
-        var folderSync = new SaveFolderSync(paths.Data, paths.Baseline, clock);
+        var folderSync = new SaveFolderSync(paths.Data, paths.Baseline, clock, dataStore);
         dataStore.Damaged += folderSync.Forget;
         var appearance = new LiveSettings<AppearanceSettings>(dataStore, "appearance.json");
         var secretPrefix = isTestCopy ? "Deck test copy" : "Deck";
