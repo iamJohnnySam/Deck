@@ -86,10 +86,11 @@ public sealed partial class App : Application
         disposables.Push(hotkeys);
 
         var catalog = new AppCatalog(e.Args.Contains("--sample-app") ? [new SampleApp()] : [], machine);
+        var launcher = new ItemLauncher();
         ShortcutManager? shortcuts = null;
         WindowService? windows = null;
         windows = new WindowService(CreateWindow);
-        var viewModel = new ToolbarViewModel(catalog, appSettings, machine, new ItemLauncher(), windows);
+        var viewModel = new ToolbarViewModel(catalog, appSettings, machine, launcher, windows);
         var window = new ToolbarWindow(viewModel, appearance);
         var controller = new ToolbarController(monitors, new PointerService(), new FullScreenDetector(), window, machine);
 
@@ -119,6 +120,11 @@ public sealed partial class App : Application
         shortcuts = new ShortcutManager(hotkeys, machine, catalog, Toggle, OpenApp);
         var tray = new TrayIcon(Open, windows.OpenSettings, paused => controller.TriggerPaused = paused, Shutdown);
         disposables.Push(tray);
+        var panels = new PanelServices(new PanelBrowser(Path.Combine(paths.Root, "webview")), dataStore, theme, launcher, tray.Tell, clock, log);
+        var library = new AppLibrary(Path.Combine(paths.Root, "apps"));
+        foreach (var added in library.All.Where(a => a.Manifest.Kind == AppKind.Panel && catalog.All.All(own => own.Descriptor.Id != a.Manifest.Id)))
+            catalog.Put(new PanelApp(added, panels));
+
         instance.OnSignal(() => Dispatcher.BeginInvoke(Open));
 
         if (shortcuts.RegisterAll() is { Count: > 0 } unavailable)

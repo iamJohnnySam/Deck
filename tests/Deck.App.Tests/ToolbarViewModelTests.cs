@@ -8,11 +8,11 @@ using Deck.Core.Tests;
 
 namespace Deck.App.Tests;
 
-public sealed class FakeApp(string id, Func<object>? panel = null, AppKind kind = AppKind.BuiltIn) : IDeckApp
+public sealed class FakeApp(string id, Func<object>? panel = null, AppKind kind = AppKind.BuiltIn, string? icon = null) : IDeckApp
 {
     public List<string> Invoked { get; } = [];
     public AppDescriptor Descriptor { get; } = new(id, id.ToUpperInvariant(), kind, "\uE700", [new("go", "Go")],
-        [new("size", "Size", SettingType.Number, SettingDefinition.Json(5), 1, 10), new("token", "Token", SettingType.Secret, SettingDefinition.Json(""), Local: true)]);
+        [new("size", "Size", SettingType.Number, SettingDefinition.Json(5), 1, 10), new("token", "Token", SettingType.Secret, SettingDefinition.Json(""), Local: true)]) { IconFile = icon };
     public object CreatePanel(AppSettings settings) => panel?.Invoke() ?? $"panel of {id}";
     public void Invoke(string actionId) => Invoked.Add(actionId);
 }
@@ -76,6 +76,29 @@ public sealed class ToolbarViewModelTests : IDisposable
         Assert.True(second.Closed);
         Assert.Null(vm.Panel);
         Assert.DoesNotContain(vm.Apps, a => a.Id == "extra");
+    }
+
+    [Fact]
+    public void Panel_app_opens_before_it_gets_an_action()
+    {
+        var app = new FakeApp("extra", kind: AppKind.Panel);
+        catalog.Put(app);
+        catalog.Approve("extra");
+        var item = vm.Apps.Single(a => a.Id == "extra");
+        vm.RunMenu(item, item.Menu.Single(m => m.Command == MenuCommand.Action));
+        Assert.Equal("panel of extra", vm.Panel);
+        Assert.Equal(["go"], app.Invoked);
+    }
+
+    [Fact]
+    public void Own_picture_shows_until_another_icon_is_chosen()
+    {
+        catalog.Put(new FakeApp("extra", kind: AppKind.Panel, icon: "C:/x/icon.png"));
+        catalog.Approve("extra");
+        StripItem Item() => vm.Apps.Single(a => a.Id == "extra");
+        Assert.Equal(("C:/x/icon.png", null), (Item().Picture, Item().Glyph));
+        catalog.Update("extra", s => s with { Icon = "\uE8A5" });
+        Assert.Equal((null, "\uE8A5"), (Item().Picture, Item().Glyph));
     }
 
     [Fact]

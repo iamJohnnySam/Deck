@@ -9,13 +9,16 @@ using Deck.Core.Settings;
 namespace Deck.App.Toolbar;
 
 /// <summary>One icon on the strip.</summary>
-public sealed partial class StripItem(string id, string name, string? glyph, PinnedItem? pin, IReadOnlyList<MenuEntry> menu) : ObservableObject
+public sealed partial class StripItem(string id, string name, string? glyph, PinnedItem? pin, IReadOnlyList<MenuEntry> menu, string? picture = null) : ObservableObject
 {
     public string Id { get; } = id;
     public string Name { get; } = name;
 
     /// <summary>A character from the Windows icon font, or null to show the pin's own icon.</summary>
     public string? Glyph { get; } = glyph;
+
+    /// <summary>An added app's own picture file.</summary>
+    public string? Picture { get; } = picture;
 
     public PinnedItem? Pin { get; } = pin;
     public IReadOnlyList<MenuEntry> Menu { get; } = menu;
@@ -192,8 +195,12 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     private void InvokeAction(string appId, string actionId)
     {
-        if (catalog.All.FirstOrDefault(a => a.Descriptor.Id == appId) is not { } app)
+        if (catalog.Visible.FirstOrDefault(a => a.Descriptor.Id == appId) is not { } app)
             return;
+
+        // A panel app does its work in its page, so the page must be there first.
+        if (app.Descriptor.Kind == AppKind.Panel)
+            ShowApp(appId);
         try
         {
             app.Invoke(actionId);
@@ -248,9 +255,10 @@ public sealed partial class ToolbarViewModel : ObservableObject
         Replace(Apps, visible.Select(a => new StripItem(
             a.Descriptor.Id,
             a.Descriptor.Name,
-            catalog.StateOf(a.Descriptor.Id).Icon ?? a.Descriptor.Icon,
+            catalog.StateOf(a.Descriptor.Id).Icon ?? (a.Descriptor.IconFile is null ? a.Descriptor.Icon : null),
             null,
-            AppMenu.For(a.Descriptor))));
+            AppMenu.For(a.Descriptor),
+            catalog.StateOf(a.Descriptor.Id).Icon is null ? a.Descriptor.IconFile : null)));
         Replace(Pins, machine.Current.Pins.Select(p => new StripItem(
             p.Id, p.Name, p.Icon ?? (p.Kind == PinKind.Link ? "\uE71B" : null), p, AppMenu.For(p))));
         MarkSelected();
@@ -279,6 +287,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
         while (items.Count > index)
             items.RemoveAt(items.Count - 1);
 
-        static bool Same(StripItem a, StripItem b) => (a.Id, a.Name, a.Glyph, a.Pin) == (b.Id, b.Name, b.Glyph, b.Pin);
+        static bool Same(StripItem a, StripItem b) => (a.Id, a.Name, a.Glyph, a.Pin, a.Picture) == (b.Id, b.Name, b.Glyph, b.Pin, b.Picture)
+            && a.Menu.SequenceEqual(b.Menu);
     }
 }

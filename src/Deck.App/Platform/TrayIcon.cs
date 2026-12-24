@@ -32,6 +32,9 @@ public sealed class TrayIcon : IDisposable
         };
     }
 
+    /// <summary>For news from an app, rather than a problem.</summary>
+    public void Tell(string title, string message) => icon.ShowBalloonTip(10_000, title, message.Length == 0 ? " " : message, Forms.ToolTipIcon.None);
+
     public void Notify(string title, string message) => icon.ShowBalloonTip(10_000, title, message, Forms.ToolTipIcon.Warning);
 
     public void Dispose()
