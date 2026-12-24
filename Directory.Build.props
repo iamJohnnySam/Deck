@@ -5,4 +5,11 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <PropertyGroup>
+    <!-- A fork sets its own, here or as environment variables. Updates come from the releases of this repository. -->
+    <DeckRepository Condition="'$(DeckRepository)' == ''">https://github.com/iamJohnnySam/Deck</DeckRepository>
+    <!-- The GitHub App for signing in with a browser. Without one, Deck does not offer it. See docs/RELEASING.md. -->
+    <DeckGitHubClientId Condition="'$(DeckGitHubClientId)' == ''"></DeckGitHubClientId>
+    <DeckGitHubAppName Condition="'$(DeckGitHubAppName)' == ''"></DeckGitHubAppName>
+  </PropertyGroup>
 </Project>

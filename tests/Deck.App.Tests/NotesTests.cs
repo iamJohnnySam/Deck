@@ -253,6 +253,25 @@ public sealed class NotesAppTests : IDisposable
     }
 
     [Fact]
+    public void List_changes_only_the_rows_that_differ()
+    {
+        var ids = new[] { "one", "two", "three" }.Select(t => New(text: t).Model.Id).ToList();
+        app.Tick();
+        using var panel = new NotesPanelViewModel(app);
+        var list = panel.Rows;
+        var before = list.ToList();
+        var closed = before[1];
+        app.Bin(closed.Id);
+        Assert.Same(list, panel.Rows);
+        Assert.Equal(2, list.Count);
+        Assert.All(list, row => Assert.Contains(before, b => ReferenceEquals(b, row)));
+
+        app.Restore(closed.Id);
+        Assert.Equal(ids.Order(), list.Select(r => r.Id).Order());
+        Assert.Equal(2, list.Count(row => before.Any(b => ReferenceEquals(b, row))));
+    }
+
+    [Fact]
     public void Deleting_closes_the_window_and_restoring_opens_it()
     {
         var id = New().Model.Id;

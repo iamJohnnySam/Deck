@@ -1,0 +1,34 @@
+# Pushing a tag such as v1.2.0 tests, builds and publishes that version. Installed copies then find it by themselves.
+name: Release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      DeckRepository: ${{ github.server_url }}/${{ github.repository }}
+      DeckGitHubClientId: ${{ vars.DECK_GITHUB_CLIENT_ID }}
+      DeckGitHubAppName: ${{ vars.DECK_GITHUB_APP_NAME }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build Deck.slnx -c Release
+      - run: dotnet test --solution Deck.slnx -c Release --no-build
+      - run: dotnet tool restore
+      - name: Get the last release, to make a small update from it
+        run: |
+          $releases = @(gh release list --exclude-drafts --exclude-pre-releases --json tagName | ConvertFrom-Json)
+          if ($LASTEXITCODE) { exit 1 }
+          if ($releases.Count -gt 0) { dotnet vpk download github --repoUrl $env:DeckRepository --token $env:GH_TOKEN --outputDir artifacts/release }
+      - name: Build the installer
+        run: ./build/package.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v') -Notes "docs/releases/$env:GITHUB_REF_NAME.md"
+      - name: Publish
+        run: dotnet vpk upload github --repoUrl $env:DeckRepository --token $env:GH_TOKEN --publish --releaseName "Deck $($env:GITHUB_REF_NAME.TrimStart('v'))" --tag $env:GITHUB_REF_NAME --outputDir artifacts/release

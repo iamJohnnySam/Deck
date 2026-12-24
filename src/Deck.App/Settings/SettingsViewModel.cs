@@ -100,8 +100,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IReadOnlyList<MonitorInfo> monitors,
         string? workingCopy = null,
         AppManager? manager = null,
-        StopSwitch? stop = null)
+        StopSwitch? stop = null,
+        AboutViewModel? about = null)
     {
+        About = about;
         (this.machine, this.appearance, this.shortcuts, this.windows, this.workingCopy) = (machine, appearance, shortcuts, windows, workingCopy);
         Monitors = [.. monitors.Select((m, i) => new MonitorRow(m, i + 1, machine))];
         this.catalog = catalog;
@@ -112,6 +114,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         machine.Changed += RefreshAll;
         appearance.Changed += RefreshAll;
     }
+
+    public AboutViewModel? About { get; }
 
     public static IReadOnlyList<string> AccentPresets { get; } =
         [AppearanceSettings.DefaultAccent, "#D4202E", "#0F8A7E", "#7A5FC8", "#C0436E", "#2B8A55", "#B26A00", "#55595F"];
@@ -286,6 +290,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        About?.Dispose();
         catalog.Changed -= ListApps;
         machine.Changed -= RefreshAll;
         appearance.Changed -= RefreshAll;

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Deck.Core.Notes;
@@ -27,8 +28,8 @@ public sealed partial class NotesPanelViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(BinText))]
     public partial bool ShowsBin { get; set; }
 
-    [ObservableProperty]
-    public partial IReadOnlyList<NoteRow> Rows { get; private set; } = [];
+    /// <summary>Only rows that differ are changed, so that the others keep keyboard focus and stay known to screen readers.</summary>
+    public ObservableCollection<NoteRow> Rows { get; } = [];
 
     [ObservableProperty]
     public partial string Message { get; private set; } = "";
@@ -83,10 +84,27 @@ public sealed partial class NotesPanelViewModel : ObservableObject, IDisposable
     {
         var found = NoteStore.Search(ShowsBin ? app.Store.InBin : app.Store.Live, Search);
         var rows = found.Select(n => new NoteRow(n.Id, n.Name, Detail(n), n.Colour, app.IsOpen(n.Id), ShowsBin, ShowsBin && asking == n.Id)).ToList();
-        if (!rows.SequenceEqual(Rows))
-            Rows = rows;
+        Show(rows);
         Message = rows.Count > 0 ? "" : Search.Trim().Length > 0 ? "No note has these words." : ShowsBin ? "The bin is empty." : "No notes yet. Make one above.";
         OnPropertyChanged(nameof(BinText));
+    }
+
+    private void Show(List<NoteRow> wanted)
+    {
+        foreach (var gone in Rows.Where(r => wanted.All(w => w.Id != r.Id)).ToList())
+            Rows.Remove(gone);
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            var at = i;
+            while (at < Rows.Count && Rows[at].Id != wanted[i].Id)
+                at++;
+            if (at == Rows.Count)
+                Rows.Insert(i, wanted[i]);
+            else if (at != i)
+                Rows.Move(at, i);
+            if (Rows[i] != wanted[i])
+                Rows[i] = wanted[i];
+        }
     }
 
     private static string Detail(Note note) => note switch

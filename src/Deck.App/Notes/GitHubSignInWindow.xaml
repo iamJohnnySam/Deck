@@ -1,0 +1,39 @@
+<s:DeckWindow x:Class="Deck.App.Notes.GitHubSignInWindow"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:s="clr-namespace:Deck.App.Settings"
+              xmlns:toolbar="clr-namespace:Deck.App.Toolbar"
+              Title="Sign in to GitHub" Width="460" SizeToContent="Height" ResizeMode="NoResize">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Deck;component/Settings/SettingsStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="ShowWhen" />
+        </ResourceDictionary>
+    </Window.Resources>
+    <StackPanel Margin="28,20,28,24">
+        <TextBlock Style="{StaticResource Title}" Text="Sign in to GitHub" Margin="0,0,0,10" />
+        <TextBlock Style="{StaticResource Hint}" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite">
+            <TextBlock.Visibility>
+                <Binding Path="Message.Length" Converter="{x:Static toolbar:VisibleWhenAny.Instance}" />
+            </TextBlock.Visibility>
+        </TextBlock>
+        <StackPanel Visibility="{Binding IsWaiting, Converter={StaticResource ShowWhen}}">
+            <TextBlock TextWrapping="Wrap" Text="Type this code on GitHub's page. Deck can then read and add issues for you. It cannot see your password or the files in your repositories." />
+            <TextBox Text="{Binding Code, Mode=OneWay}" IsReadOnly="True" FontSize="26" FontFamily="Consolas" HorizontalContentAlignment="Center" Margin="0,14" AutomationProperties.Name="Code" />
+            <Button Content="Copy the code and open GitHub" Style="{DynamicResource AccentButtonStyle}" HorizontalAlignment="Left" Command="{Binding CopyAndOpenCommand}" />
+            <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0" Text="Waiting for GitHub..." />
+        </StackPanel>
+        <Button Content="Try again" HorizontalAlignment="Left" Margin="0,14,0,0" Command="{Binding StartCommand}" Visibility="{Binding CanTryAgain, Converter={StaticResource ShowWhen}}" />
+        <StackPanel Visibility="{Binding IsDone, Converter={StaticResource ShowWhen}}">
+            <TextBlock TextWrapping="Wrap" Text="You are signed in. The sign-in is kept in Windows Credential Manager, on this PC only." />
+            <TextBlock TextWrapping="Wrap" Margin="0,10,0,0" Text="To use private repositories and add issues, choose on GitHub which repositories Deck may use." Visibility="{Binding CanChooseRepositories, Converter={StaticResource ShowWhen}}" />
+            <WrapPanel Margin="0,16,0,0">
+                <Button Content="Choose repositories" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,0" Command="{Binding ChooseRepositoriesCommand}" Visibility="{Binding CanChooseRepositories, Converter={StaticResource ShowWhen}}" />
+                <Button Content="Sign in again" Margin="0,0,8,0" Command="{Binding StartCommand}" />
+                <Button Content="Close" IsCancel="True" Click="OnClose" />
+            </WrapPanel>
+        </StackPanel>
+    </StackPanel>
+</s:DeckWindow>

@@ -8,12 +8,14 @@ using Deck.App.Settings;
 using Deck.App.Themes;
 using Deck.App.Toolbar;
 using Deck.App.Tools;
+using Deck.App.Updates;
 using Deck.Core.Apps;
 using Deck.Core.GitHub;
 using Deck.Core.Notes;
 using Deck.Core.Pins;
 using Deck.Core.Settings;
 using Deck.Core.Storage;
+using Velopack;
 
 namespace Deck.App;
 
@@ -25,6 +27,20 @@ public sealed partial class App : Application
     private SyncRunner? sync;
     private NotesApp? notes;
     private Log? log;
+
+    [STAThread]
+    private static void Main()
+    {
+        // The installer runs Deck for a moment when it installs, updates and removes it, and this then ends the process.
+        // Applying updates by itself is off, because Deck also runs beside itself, to open the toolbar or to read a secret.
+        VelopackApp.Build()
+            .SetAutoApplyOnStartup(false)
+            .OnBeforeUninstallFastCallback(_ => StartupService.RemoveOwn())
+            .Run();
+        var app = new App();
+        app.InitializeComponent();
+        app.Run();
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -58,10 +74,14 @@ public sealed partial class App : Application
             return;
         }
 
+        // What Deck opens starts in Deck's working folder. That must not be the program folder, or it could not be replaced or removed.
+        var args = StartArguments.WithFullPaths(e.Args, Environment.CurrentDirectory);
+        Environment.CurrentDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
         // A separate data folder keeps a test copy apart from the real one, and out of Windows startup.
-        var folderArgument = Array.IndexOf(e.Args, "--data-folder");
-        var isTestCopy = folderArgument >= 0 && folderArgument + 1 < e.Args.Length;
-        var paths = isTestCopy ? new DeckPaths(Path.GetFullPath(e.Args[folderArgument + 1])) : DeckPaths.Default;
+        var folderArgument = Array.IndexOf(args, "--data-folder");
+        var isTestCopy = folderArgument >= 0 && folderArgument + 1 < args.Length;
+        var paths = isTestCopy ? new DeckPaths(args[folderArgument + 1]) : DeckPaths.Default;
 
         var instance = new SingleInstance(paths.Root);
         disposables.Push(instance);
@@ -79,11 +99,24 @@ public sealed partial class App : Application
             problem.Handled = true;
         };
 
+        var isFirstStart = !File.Exists(Path.Combine(paths.Root, "machine.json"));
         var machineStore = new JsonFileStore(paths.Root, clock);
         var dataStore = new JsonFileStore(paths.Data, clock);
         var machine = new LiveSettings<MachineSettings>(machineStore, "machine.json");
         if (isTestCopy && machine.Current.SaveFolder == MachineSettings.DefaultSaveFolder)
             machine.Update(m => m with { SaveFolder = Path.Combine(paths.Root, "save-folder"), StartWithWindows = false });
+
+        // A test copy can be given a folder to update from.
+        var sourceArgument = isTestCopy ? Array.IndexOf(args, "--update-source") : -1;
+        var updates = new UpdateService(
+            new VelopackFeed(BuildInfo.Repository, sourceArgument >= 0 ? args.ElementAtOrDefault(sourceArgument + 1) : null, args),
+            () => machine.Current.CheckForUpdates, Path.Combine(paths.Root, "update-tried.txt"), clock, log);
+        if (updates.ApplyAtStart())
+        {
+            Shutdown();
+            return;
+        }
+
         var folderSync = new SaveFolderSync(paths.Data, paths.Baseline, clock, dataStore);
         dataStore.Damaged += folderSync.Forget;
         var appearance = new LiveSettings<AppearanceSettings>(dataStore, "appearance.json");
@@ -114,30 +147,30 @@ public sealed partial class App : Application
         TrayIcon? tray = null;
         WindowService? windows = null;
         var launcher = new ItemLauncher();
-        var signIn = new GitHubSignIn(appSettings.For(NotesApp.Description), ct => Task.Run(() => GitHubSignIn.AskCliAsync(ct), ct));
         var web = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(10) })
         {
             Timeout = TimeSpan.FromSeconds(20),
         };
         disposables.Push(web);
+        var deviceFlow = BuildInfo.GitHubClientId.Length > 0 ? new DeviceFlow(web, BuildInfo.GitHubClientId, clock) : null;
+        var signIn = new GitHubSignIn(appSettings.For(NotesApp.Description), ct => Task.Run(() => GitHubSignIn.AskCliAsync(ct), ct),
+            deviceFlow is null ? null : new BrowserSignIn(deviceFlow, new CredentialStore(secretPrefix), clock));
+        // Later, because the settings window that this comes from is still busy with the choice.
+        signIn.BrowserAsked += () => Dispatcher.BeginInvoke(() => windows!.SignInToGitHub());
         var gitHub = new GitHubFeeds(new(web, signIn.TokenAsync, clock), signIn, Path.Combine(paths.Root, "github"), clock,
             () => TimeSpan.FromMinutes(appSettings.For(NotesApp.Description).Get<double>("refresh")));
         notes = new NotesApp(new(
             new NoteStore(dataStore, folderSync, paths.Data, clock),
             new(machineStore, "notes-layout.json"),
             monitors, pointer, clock, gitHub,
-            address =>
-            {
-                if (launcher.Open(new("", "The issue", PinKind.Link, address)) is { } problem)
-                    tray!.Notify("Deck", problem);
-            },
+            address => OpenLink("The issue", address),
             appSettings.For,
-            (model, app) => new NoteWindow(model, app, theme, () => windows!.OpenAppSettings(app.Descriptor.Id)),
+            (model, app) => new NoteWindow(model, app, theme, () => windows!.OpenAppSettings(app.Descriptor.Id), SignIn),
             (title, text) => tray!.Tell(title, text),
             (title, text) => tray!.Notify(title, text)));
         sync.Finished += notes.AfterSync;
         IDeckApp[] builtIn = [notes, .. tools];
-        var catalog = new AppCatalog(e.Args.Contains("--sample-app") ? [.. builtIn, new SampleApp()] : builtIn, machine);
+        var catalog = new AppCatalog(args.Contains("--sample-app") ? [.. builtIn, new SampleApp()] : builtIn, machine);
         ShortcutManager? shortcuts = null;
         AppManager? manager = null;
         windows = new WindowService(CreateWindow);
@@ -212,6 +245,11 @@ public sealed partial class App : Application
         };
         if ((machine.DamagedCopyPath ?? appearance.DamagedCopyPath) is { } damaged)
             tray.Notify("Some Deck settings could not be read", $"Defaults are in use. The damaged file was kept as {Path.GetFileName(damaged)}.");
+        updates.BecameReady += version => tray.Notify($"Deck {version} is ready", machine.Current.CheckForUpdates
+            ? "It is put in place the next time Deck closes or starts. To have it now, open Settings, About and updates."
+            : "To put it in place, open Settings, About and updates.");
+        if (isFirstStart)
+            tray.Tell("Deck is running", $"Rest the mouse on the {machine.Current.Side.ToString().ToLowerInvariant()} edge of the screen for a moment, or press {machine.Current.ToggleShortcut}.");
         if (running.StartWithDeck() is { } refused)
             tray.Notify("The mouse mover did not start", refused);
         if (!isTestCopy)
@@ -265,9 +303,36 @@ public sealed partial class App : Application
         {
             notes.Tick();
             ShowReminders();
+            updates.Tick();
         };
         everySecond.Start();
         _ = sync.RunAsync();
+
+        void OpenLink(string name, string address)
+        {
+            if (launcher.Open(new("", name, PinKind.Link, address)) is { } problem)
+                tray!.Notify("Deck", problem);
+        }
+
+        void SignIn()
+        {
+            if (signIn.PrefersBrowser)
+                windows!.SignInToGitHub();
+            else
+                windows!.OpenAppSettings(NotesApp.Description.Id);
+        }
+
+        void Copy(string text)
+        {
+            try
+            {
+                Clipboard.SetText(text);
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                // Another program holds the clipboard. The code is still there to read.
+            }
+        }
 
         void TurnNotes() => notes.Turn(catalog.IsOn(notes.Descriptor.Id));
 
@@ -279,6 +344,22 @@ public sealed partial class App : Application
 
         void Leave()
         {
+            SaveNotes();
+            updates.ApplyAtExit();
+            Shutdown();
+        }
+
+        void RestartToUpdate()
+        {
+            SaveNotes();
+            if (updates.Restart())
+                Shutdown();
+            else
+                TurnNotes();
+        }
+
+        void SaveNotes()
+        {
             while (notes.Save() is { } problem)
             {
                 if (MessageBox.Show($"A note could not be saved.\n\n{problem}\n\nTry again? Choose No to exit without its last changes.",
@@ -287,7 +368,6 @@ public sealed partial class App : Application
             }
 
             notes.Turn(false);
-            Shutdown();
         }
 
         void ShowRunning()
@@ -312,6 +392,7 @@ public sealed partial class App : Application
                 ["add", var path] => new AppReviewWindow(AppReviewViewModel.ForAdding(manager!, path)),
                 ["approve", var id] => new AppReviewWindow(AppReviewViewModel.ForApproval(manager!, id)),
                 ["remove", var id] => new AppReviewWindow(AppReviewViewModel.ForRemoval(manager!, id)),
+                ["github"] => new GitHubSignInWindow(new(deviceFlow!, signIn, BuildInfo.GitHubAppName, address => OpenLink("GitHub", address), Copy)),
                 _ => MainWindow(),
             };
             if (created is AppReviewWindow && Windows.OfType<SettingsWindow>().FirstOrDefault(w => w.IsVisible) is { } behind)
@@ -331,7 +412,8 @@ public sealed partial class App : Application
 
         SettingsWindow MainWindow()
         {
-            var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root, manager, stopSwitch);
+            var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root, manager, stopSwitch,
+                new(updates, machine, RestartToUpdate, address => OpenLink("The page", address)));
             if (sync.Last is { } last)
                 settings.ShowSync(last);
             sync.Finished += settings.ShowSync;

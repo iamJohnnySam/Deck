@@ -40,3 +40,11 @@ Checks that need a real screen, mouse or sign-in. Run them against a Release bui
 | Settings, pin settings and app settings open from their buttons | Passed 2026-12-24 |
 | Idle CPU averages under 1% of one core | Passed 2026-12-24: 0 to 1.2% over 4-second samples |
 | Memory recorded | 2026-12-24: 116 MB private, 197 MB working set, after opening Settings |
+| The setup program installs without administrator rights, with a start-menu entry | Passed 2026-12-24 |
+| An update is put in place by the button, at Exit, and at the next start | Passed 2026-12-24. For Exit, a test build took the same path without the tray menu |
+| An update that failed once is not tried at every start | Passed 2026-12-24 |
+| A download that is cut off leaves a working Deck | Passed 2026-12-24 |
+| Removing Deck while it runs keeps the user's data, and another copy's start-up entry | Passed 2026-12-24 |
+| Browser sign-in: code, waiting, signed in, refused, sign in again | Passed 2026-12-24 against a stand-in for GitHub. Not yet with a real GitHub App |
+| Right-click an empty part of the bar with a real mouse | Not checked yet |
+| Update from one published release to the next | Not checked yet: needs two of them |

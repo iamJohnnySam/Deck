@@ -18,6 +18,8 @@ public sealed class WindowService(Func<string, IDeckWindow> create) : IWindowSer
     public void OpenAppSettings(string appId) => Show($"app:{appId}");
     public void OpenPinSettings(string pinId) => Show($"pin:{pinId}");
 
+    public void SignInToGitHub() => Show("github");
+
     public void AddApp(string path) => Show($"add:{path}");
     public void ApproveApp(string appId) => Show($"approve:{appId}");
     public void RemoveApp(string appId) => Show($"remove:{appId}");

@@ -85,7 +85,7 @@ public sealed class NotesApp : IDeckApp
             new("days", "Days to keep deleted notes", SettingType.Number, SettingDefinition.Json(30), 1, 3650),
             new("snooze", "Snooze reminders for (minutes)", SettingType.Number, SettingDefinition.Json(10), 1, 1440),
             new("notice", "Send a Windows notification with a reminder", SettingType.Toggle, SettingDefinition.Json(true)),
-            .. GitHubSignIn.Settings,
+            .. GitHubSignIn.Definitions(BuildInfo.GitHubClientId.Length > 0),
         ]);
 
     public NoteStore Store => services.Store;

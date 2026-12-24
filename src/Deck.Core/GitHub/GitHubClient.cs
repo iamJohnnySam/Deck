@@ -170,7 +170,7 @@ public sealed class GitHubClient(HttpClient http, Func<CancellationToken, Task<s
         switch (answer.StatusCode)
         {
             case HttpStatusCode.Unauthorized:
-                return new(GitHubProblem.SignIn, "GitHub did not accept the sign-in. Sign in again in the settings for sticky notes.");
+                return new(GitHubProblem.SignIn, "GitHub did not accept the sign-in. Sign in again.");
             case HttpStatusCode.Forbidden:
                 return new(GitHubProblem.NotAllowed, method == HttpMethod.Get
                     ? "Your GitHub sign-in is not allowed to read these issues."
@@ -178,7 +178,7 @@ public sealed class GitHubClient(HttpClient http, Func<CancellationToken, Task<s
             case HttpStatusCode.NotFound:
                 return new(GitHubProblem.NotFound, isSignedIn
                     ? "There is no such repository, or your GitHub sign-in cannot see it."
-                    : "There is no such repository, or it is private. Sign in, in the settings for sticky notes, to see private ones.");
+                    : "There is no such repository, or it is private. Sign in to see private ones.");
             case HttpStatusCode.Gone:
                 return new(GitHubProblem.NotAllowed, "This repository has issues turned off.");
             case HttpStatusCode.UnprocessableEntity:
