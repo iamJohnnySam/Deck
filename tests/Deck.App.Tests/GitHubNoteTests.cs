@@ -50,7 +50,7 @@ public sealed class GitHubNoteTests : IDisposable
     {
         var files = new JsonFileStore(folder["data"], clock);
         store = new(files, new(folder["data"], folder["baseline"], clock, files), folder["data"], clock);
-        settings = new(new("notes", "Notes", AppKind.BuiltIn, "", [], GitHubSignIn.Settings), files, new JsonFileStore(folder["local"], clock), new FakeSecrets());
+        settings = new(new("notes", "Notes", AppKind.BuiltIn, "", [], GitHubSignIn.Definitions(withBrowser: false)), files, new JsonFileStore(folder["local"], clock), new FakeSecrets());
         signIn = new(settings, _ => { cliRuns++; return Task.FromResult<string?>(cliToken); });
         feeds = NewFeeds();
     }

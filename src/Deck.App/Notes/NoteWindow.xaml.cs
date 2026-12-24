@@ -27,14 +27,15 @@ public sealed partial class NoteWindow : Window, INoteWindow
     private readonly NotesApp app;
     private readonly ThemeService theme;
     private readonly Action openSettings;
+    private readonly Action signIn;
     private readonly nint handle;
     private bool isTextChanged;
     private bool isLoading;
     private bool isClosing;
 
-    public NoteWindow(NoteViewModel model, NotesApp app, ThemeService theme, Action openSettings)
+    public NoteWindow(NoteViewModel model, NotesApp app, ThemeService theme, Action openSettings, Action signIn)
     {
-        (Model, this.app, this.theme, this.openSettings) = (model, app, theme, openSettings);
+        (Model, this.app, this.theme, this.openSettings, this.signIn) = (model, app, theme, openSettings, signIn);
         InitializeComponent();
         DataContext = model;
         Words.Visibility = HasText ? Visibility.Visible : Visibility.Collapsed;
@@ -222,6 +223,7 @@ public sealed partial class NoteWindow : Window, INoteWindow
     private void OnHide(object sender, RoutedEventArgs e) => app.Hide(Model.Id);
     private void OnBin(object sender, RoutedEventArgs e) => app.Bin(Model.Id);
     private void OnSettings(object sender, RoutedEventArgs e) => openSettings();
+    private void OnSignIn(object sender, RoutedEventArgs e) => signIn();
     private void OnToggleOnTop(object sender, RoutedEventArgs e) => app.SetOnTop(Model.Id, !app.IsOnTop(Model.Id));
     private void OnToggleHideDone(object sender, RoutedEventArgs e) => Model.HideDone = !Model.HideDone;
 

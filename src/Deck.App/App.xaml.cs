@@ -143,12 +143,16 @@ public sealed partial class App : Application
         TrayIcon? tray = null;
         WindowService? windows = null;
         var launcher = new ItemLauncher();
-        var signIn = new GitHubSignIn(appSettings.For(NotesApp.Description), ct => Task.Run(() => GitHubSignIn.AskCliAsync(ct), ct));
         var web = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(10) })
         {
             Timeout = TimeSpan.FromSeconds(20),
         };
         disposables.Push(web);
+        var deviceFlow = BuildInfo.GitHubClientId.Length > 0 ? new DeviceFlow(web, BuildInfo.GitHubClientId, clock) : null;
+        var signIn = new GitHubSignIn(appSettings.For(NotesApp.Description), ct => Task.Run(() => GitHubSignIn.AskCliAsync(ct), ct),
+            deviceFlow is null ? null : new BrowserSignIn(deviceFlow, new CredentialStore(secretPrefix), clock));
+        // Later, because the settings window that this comes from is still busy with the choice.
+        signIn.BrowserAsked += () => Dispatcher.BeginInvoke(() => windows!.SignInToGitHub());
         var gitHub = new GitHubFeeds(new(web, signIn.TokenAsync, clock), signIn, Path.Combine(paths.Root, "github"), clock,
             () => TimeSpan.FromMinutes(appSettings.For(NotesApp.Description).Get<double>("refresh")));
         notes = new NotesApp(new(
@@ -157,7 +161,7 @@ public sealed partial class App : Application
             monitors, pointer, clock, gitHub,
             address => OpenLink("The issue", address),
             appSettings.For,
-            (model, app) => new NoteWindow(model, app, theme, () => windows!.OpenAppSettings(app.Descriptor.Id)),
+            (model, app) => new NoteWindow(model, app, theme, () => windows!.OpenAppSettings(app.Descriptor.Id), SignIn),
             (title, text) => tray!.Tell(title, text),
             (title, text) => tray!.Notify(title, text)));
         sync.Finished += notes.AfterSync;
@@ -304,6 +308,26 @@ public sealed partial class App : Application
                 tray!.Notify("Deck", problem);
         }
 
+        void SignIn()
+        {
+            if (signIn.PrefersBrowser)
+                windows!.SignInToGitHub();
+            else
+                windows!.OpenAppSettings(NotesApp.Description.Id);
+        }
+
+        void Copy(string text)
+        {
+            try
+            {
+                Clipboard.SetText(text);
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                // Another program holds the clipboard. The code is still there to read.
+            }
+        }
+
         void TurnNotes() => notes.Turn(catalog.IsOn(notes.Descriptor.Id));
 
         void ShowReminders()
@@ -362,6 +386,7 @@ public sealed partial class App : Application
                 ["add", var path] => new AppReviewWindow(AppReviewViewModel.ForAdding(manager!, path)),
                 ["approve", var id] => new AppReviewWindow(AppReviewViewModel.ForApproval(manager!, id)),
                 ["remove", var id] => new AppReviewWindow(AppReviewViewModel.ForRemoval(manager!, id)),
+                ["github"] => new GitHubSignInWindow(new(deviceFlow!, signIn, BuildInfo.GitHubAppName, address => OpenLink("GitHub", address), Copy)),
                 _ => MainWindow(),
             };
             if (created is AppReviewWindow && Windows.OfType<SettingsWindow>().FirstOrDefault(w => w.IsVisible) is { } behind)

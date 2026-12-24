@@ -9,36 +9,60 @@ namespace Deck.App.Platform;
 public sealed class GitHubSignIn
 {
     private const string None = "None";
+    private const string Browser = "Browser";
     private const string Cli = "GitHub CLI";
     private const string Pasted = "Token";
 
     private readonly AppSettings settings;
     private readonly Func<CancellationToken, Task<string?>> askCli;
+    private readonly BrowserSignIn? browser;
     private string? fromCli;
     private (string Mode, string? Token) known;
 
     /// <param name="askCli">Gives the GitHub CLI's token, or null when it has none.</param>
-    public GitHubSignIn(AppSettings settings, Func<CancellationToken, Task<string?>> askCli)
+    /// <param name="browser">Null when this build has no GitHub App to sign in to.</param>
+    public GitHubSignIn(AppSettings settings, Func<CancellationToken, Task<string?>> askCli, BrowserSignIn? browser = null)
     {
-        (this.settings, this.askCli) = (settings, askCli);
+
+        (this.settings, this.askCli, this.browser) = (settings, askCli, browser);
         known = Current();
         settings.Changed += OnSettingChanged;
     }
 
-    public static IReadOnlyList<SettingDefinition> Settings { get; } =
+    public static IReadOnlyList<SettingDefinition> Definitions(bool withBrowser) =>
     [
         new("refresh", "Refresh GitHub issues every (minutes)", SettingType.Number, SettingDefinition.Json(5), 1, 1440),
-        new("signIn", "GitHub sign-in", SettingType.Choice, SettingDefinition.Json(None), Choices: [None, Cli, Pasted], Local: true),
+        new("signIn", "GitHub sign-in", SettingType.Choice, SettingDefinition.Json(None), Choices: withBrowser ? [None, Browser, Cli, Pasted] : [None, Cli, Pasted], Local: true),
         new("token", "GitHub token", SettingType.Secret, SettingDefinition.Json("")),
     ];
 
     public event Action? Changed;
+
+    /// <summary>Raised when the user chose to sign in with the browser and has not done so yet.</summary>
+    public event Action? BrowserAsked;
+
+    public bool HasBrowserToken => browser?.HasToken == true;
+
+    /// <summary>Whether the browser is the way to sign in, rather than a choice in the settings.</summary>
+    public bool PrefersBrowser => browser is not null && settings.Get<string>("signIn") is None or Browser;
+
+    /// <summary>Takes a sign-in that was made with the browser, and uses it from now on.</summary>
+    public void SignedIn(GitHubToken token)
+    {
+        browser!.Save(token);
+        if (settings.Get<string>("signIn") == Browser)
+            Changed?.Invoke();
+        else
+            settings.TrySet("signIn", SettingDefinition.Json(Browser), out _);
+    }
 
     /// <summary>Null means no sign-in, which is enough to read public repositories.</summary>
     public async Task<string?> TokenAsync(CancellationToken ct)
     {
         switch (settings.Get<string>("signIn"))
         {
+            case Browser when browser is not null:
+                return await browser.TokenAsync(ct).ConfigureAwait(false);
             case Cli:
                 return fromCli ??= await askCli(ct).ConfigureAwait(false)
                     ?? throw new GitHubException(GitHubProblem.SignIn, "The GitHub CLI is not installed or not signed in. Run \"gh auth login\", or choose another sign-in in the settings for sticky notes.");
@@ -49,8 +73,12 @@ public sealed class GitHubSignIn
         }
     }
 
-    /// <summary>Call when GitHub refused the token, because the CLI may have a newer one.</summary>
-    public void Forget() => fromCli = null;
+    /// <summary>Call when GitHub refused the token, because there may be a newer one.</summary>
+    public void Forget()
+    {
+        fromCli = null;
+        browser?.Refused();
+    }
 
     /// <summary>Asks the installed GitHub CLI for its token.</summary>
     public static async Task<string?> AskCliAsync(CancellationToken ct)
@@ -120,7 +148,12 @@ public sealed class GitHubSignIn
         if (now.Token is not null && now.Token != before.Token && now.Mode != Pasted
             && settings.TrySet("signIn", SettingDefinition.Json(Pasted), out _))
             return;
+        // Choosing something else is how to sign out.
+        if (before.Mode == Browser && now.Mode != Browser)
+            browser?.Delete();
         Changed?.Invoke();
+        if (now.Mode == Browser && browser?.HasToken == false)
+            BrowserAsked?.Invoke();
     }
 
     private (string Mode, string? Token) Current() => (settings.Get<string>("signIn"), Saved());

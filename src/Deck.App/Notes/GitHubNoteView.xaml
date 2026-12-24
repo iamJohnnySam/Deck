@@ -32,7 +32,7 @@
                 <TextBlock Style="{StaticResource Words}" VerticalAlignment="Center" Text="{Binding Status}" AutomationProperties.LiveSetting="Off" />
             </DockPanel>
             <WrapPanel DockPanel.Dock="Top">
-                <Button Content="Sign in" Margin="0,0,6,6" Click="OnSignIn" ToolTip="Opens the settings for sticky notes" Visibility="{Binding IsSignInOffered, Converter={StaticResource ShowWhen}}" />
+                <Button Content="Sign in" Margin="0,0,6,6" Click="OnSignIn" Visibility="{Binding IsSignInOffered, Converter={StaticResource ShowWhen}}" />
                 <Button Content="Change repository" Margin="0,0,0,6" Command="{Binding ChangeRepositoryCommand}" Visibility="{Binding IsChangeOffered, Converter={StaticResource ShowWhen}}" />
             </WrapPanel>
             <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
