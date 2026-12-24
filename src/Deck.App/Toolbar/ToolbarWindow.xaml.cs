@@ -18,6 +18,7 @@ namespace Deck.App.Toolbar;
 public sealed partial class ToolbarWindow : Window, IToolbarSurface
 {
     private const double PanelWidth = 340;
+    private static readonly TimeSpan SlideTime = TimeSpan.FromMilliseconds(150);
     private const string PinFormat = "Deck.Pin";
 
     private readonly ToolbarViewModel viewModel;
@@ -27,6 +28,9 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
     private MonitorInfo? monitor;
     private Side side;
     private Point pressedAt;
+    private bool isPanelShown;
+    private bool isPanelQueued;
+    private bool isHiding;
 
     public ToolbarWindow(ToolbarViewModel viewModel, LiveSettings<AppearanceSettings> appearance)
     {
@@ -54,22 +58,28 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
     {
         get
         {
+            // The window keeps room for the panel. While that is closed, the room is see-through and clicks go past it.
             if (monitor is null || !NativeMethods.GetWindowRect(handle, out var r))
                 return default;
+            var width = Math.Min((int)Math.Ceiling((StripWidth + (viewModel.IsPanelOpen ? PanelWidth : 0)) * monitor.Scale), r.Right - r.Left);
             return side == Side.Left
-                ? new(monitor.Bounds.X, r.Top, r.Right - monitor.Bounds.X, r.Bottom - r.Top)
-                : new(r.Left, r.Top, monitor.Bounds.Right - r.Left, r.Bottom - r.Top);
+                ? new(monitor.Bounds.X, r.Top, r.Left + width - monitor.Bounds.X, r.Bottom - r.Top)
+                : new(r.Right - width, r.Top, monitor.Bounds.Right - (r.Right - width), r.Bottom - r.Top);
         }
     }
 
     public void Show(MonitorInfo monitor, Side side, bool takeFocus)
     {
-        (this.monitor, this.side) = (monitor, side);
+        var isPartlyThere = IsVisible && monitor.Id == this.monitor?.Id && side == this.side;
+        (this.monitor, this.side, isHiding, Slider.IsHitTestVisible) = (monitor, side, false, true);
         DockPanel.SetDock(Strip, side == Side.Left ? Dock.Left : Dock.Right);
+        // Out of sight before the window shows, or its first picture would be of the finished toolbar.
+        if (!isPartlyThere)
+            Put(Slide, IsAnimated ? Away(StripWidth) : 0);
         Place();
         Show();
         Place();
-        SlideIn();
+        Move(Slide, 0, null);
         _ = viewModel.CheckPinsAsync();
         if (takeFocus)
         {
@@ -86,9 +96,17 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
 
     void IToolbarSurface.Hide()
     {
-        Hide();
         SetStyle(NativeMethods.WsExNoActivate, true);
-        viewModel.ClosePanel();
+        (isHiding, Slider.IsHitTestVisible) = (true, false);
+        Move(Slide, Away(StripWidth + (isPanelShown ? PanelWidth : 0)), () =>
+        {
+            // It may have been opened again on the way.
+            if (!isHiding)
+                return;
+            isHiding = false;
+            Hide();
+            viewModel.ClosePanel();
+        });
     }
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -124,31 +142,80 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
     {
         if (monitor is null)
             return;
-        Root().Opacity = appearance.Current.Opacity;
-        var width = appearance.Current.IconSize + 32 + (viewModel.IsPanelOpen ? PanelWidth : 0);
+        Slider.Opacity = appearance.Current.Opacity;
         var area = monitor.WorkArea;
-        var pixels = Math.Min((int)Math.Ceiling(width * monitor.Scale), area.Width);
+        var pixels = Math.Min((int)Math.Ceiling((StripWidth + PanelWidth) * monitor.Scale), area.Width);
         NativeMethods.SetWindowPos(handle, NativeMethods.HwndTopmost,
             side == Side.Left ? area.X : area.Right - pixels, area.Y, pixels, area.Height, NativeMethods.SwpNoActivate);
     }
 
-    private FrameworkElement Root() => Slider;
+    private double StripWidth => appearance.Current.IconSize + 32;
+    private bool IsAnimated => appearance.Current.Animate && SystemParameters.ClientAreaAnimation;
 
-    private void SlideIn()
+    /// <summary>This far towards the screen edge.</summary>
+    private double Away(double distance) => side == Side.Left ? -distance : distance;
+
+    private static void Put(TranslateTransform slide, double x)
     {
-        if (!SystemParameters.ClientAreaAnimation)
-            return;
-        var from = side == Side.Left ? -Strip.ActualWidth : Strip.ActualWidth;
-        Slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(150))
+        slide.BeginAnimation(TranslateTransform.XProperty, null);
+        slide.X = x;
+    }
+
+    /// <summary>Slides from wherever it is now, so that turning back half-way does not jump.</summary>
+    private void Move(TranslateTransform slide, double to, Action? then)
+    {
+        var from = slide.X;
+        Put(slide, to);
+        if (!IsAnimated || !IsVisible || from == to)
         {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        });
+            then?.Invoke();
+            return;
+        }
+
+        var move = new DoubleAnimation(from, to, SlideTime) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop };
+        if (then is not null)
+            move.Completed += (_, _) => then();
+        slide.BeginAnimation(TranslateTransform.XProperty, move);
+    }
+
+    /// <summary>Shows what the view model now says. Going from one app to the next closes and opens it at once, which must not show.</summary>
+    private void ShowPanel()
+    {
+        isPanelQueued = false;
+        if (viewModel.IsPanelOpen)
+        {
+            (PanelTitle.Text, PanelMessage.Text, PanelContent.Content) = (viewModel.PanelTitle ?? "", viewModel.Message ?? "", viewModel.Panel);
+            PinArea.Visibility = viewModel.IsAddingPin ? Visibility.Visible : Visibility.Collapsed;
+            if (isPanelShown)
+                return;
+            isPanelShown = true;
+            if (PanelClip.Visibility != Visibility.Visible)
+                Put(PanelSlide, Away(PanelWidth));
+            PanelClip.Visibility = Visibility.Visible;
+            Move(PanelSlide, 0, null);
+        }
+        else if (isPanelShown)
+        {
+            isPanelShown = false;
+            Move(PanelSlide, Away(PanelWidth), () =>
+            {
+                if (isPanelShown)
+                    return;
+                PanelClip.Visibility = Visibility.Collapsed;
+                PanelContent.Content = null;
+            });
+        }
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ToolbarViewModel.IsPanelOpen))
-            Place();
+        if (e.PropertyName is nameof(ToolbarViewModel.Panel) or nameof(ToolbarViewModel.PanelTitle) or nameof(ToolbarViewModel.Message) or nameof(ToolbarViewModel.IsAddingPin)
+            && !isPanelQueued)
+        {
+            isPanelQueued = true;
+            Dispatcher.BeginInvoke(ShowPanel, System.Windows.Threading.DispatcherPriority.Send);
+        }
+
         if (e.PropertyName == nameof(ToolbarViewModel.IsAddingPin) && viewModel.IsAddingPin)
             Dispatcher.BeginInvoke(NewPinBox.Focus, System.Windows.Threading.DispatcherPriority.Input);
     }
@@ -200,6 +267,10 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
         menu.Closed -= OnMenuClosed;
         menu.Closed += OnMenuClosed;
     }
+
+    private void OnStripMenuOpened(object sender, RoutedEventArgs e) => menuHold.Opened(sender);
+    private void OnPinItem(object sender, RoutedEventArgs e) => viewModel.ShowAddPinCommand.Execute(null);
+    private void OnSettings(object sender, RoutedEventArgs e) => viewModel.OpenSettingsCommand.Execute(null);
 
     private void OnMenuClosed(object sender, RoutedEventArgs e)
     {

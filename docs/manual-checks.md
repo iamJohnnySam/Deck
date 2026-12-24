@@ -11,6 +11,7 @@ Checks that need a real screen, mouse or sign-in. Run them against a Release bui
 | Full-screen video blocks the mouse; Ctrl+Alt+D still works | Not yet checked |
 | Placement at 100% and 150% scaling on different monitors | Not yet checked (100% on one monitor passes) |
 | Right-click menu on an app and on a pin, by mouse and by Shift+F10 | Not yet checked |
+| Right-clicking an empty part of the toolbar offers to pin an item | Not yet checked by mouse (passes by keyboard) |
 | Pins can be dragged in and reordered | Not yet checked |
 | Save folder unavailable at start, then available | Not yet checked |
 | Starts after signing in to Windows | Not yet checked |

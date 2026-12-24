@@ -139,6 +139,9 @@
                             <Slider Minimum="16" Maximum="48" TickFrequency="4" IsSnapToTickEnabled="True" SmallChange="4" LargeChange="8" Value="{Binding IconSize, Delay=100}" AutomationProperties.Name="Icon size" />
                         </DockPanel>
                     </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Animate opening and closing" Tag="Always off when animation effects are off in Windows.">
+                        <CheckBox IsChecked="{Binding Animate}" AutomationProperties.Name="Animate opening and closing" />
+                    </HeaderedContentControl>
                 </StackPanel>
 
                 <StackPanel>
@@ -254,7 +257,7 @@
 
                 <StackPanel>
                     <TextBlock Style="{StaticResource PageTitle}" Text="Pins" />
-                    <TextBlock Style="{StaticResource Hint}" Text="Nothing is pinned. Use the + button on the toolbar to add a program, file, folder or link.">
+                    <TextBlock Style="{StaticResource Hint}" Text="Nothing is pinned. Right-click an empty part of the toolbar to pin a program, file, folder or link.">
                         <TextBlock.Visibility>
                             <Binding Path="HasPins" Converter="{x:Static s:HiddenWhen.Instance}" />
                         </TextBlock.Visibility>

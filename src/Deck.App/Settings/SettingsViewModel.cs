@@ -174,6 +174,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         set => appearance.Update(a => a with { Opacity = value / 100 });
     }
 
+    public bool Animate
+    {
+        get => appearance.Current.Animate;
+        set => appearance.Update(a => a with { Animate = value });
+    }
+
     public int IconSize
     {
         get => appearance.Current.IconSize;
