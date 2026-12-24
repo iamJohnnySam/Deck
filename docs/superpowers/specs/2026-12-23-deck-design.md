@@ -189,5 +189,5 @@ Project layout, internal names, animation, icon choice and libraries. No library
 
 ## To decide
 
-- Licence. The repository is already public, so this is worth settling early: without one, others may not legally reuse or build on the code.
+- Licence: decided, MIT.
 - Code signing. Without it, Windows warns people when they install Deck.
