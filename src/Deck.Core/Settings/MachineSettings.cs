@@ -21,6 +21,7 @@ public sealed record AppState
 public sealed record MachineSettings
 {
     public const string DefaultToggleShortcut = "Ctrl+Alt+D";
+    public const string DefaultStopShortcut = "Ctrl+Alt+S";
 
     public static string DefaultSaveFolder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Deck");
@@ -33,6 +34,8 @@ public sealed record MachineSettings
     public double ZoneEnd { get; init => field = Math.Clamp(value, 0, 1); } = 1;
     public List<string> DisabledMonitors { get; init => field = value ?? []; } = [];
     public string ToggleShortcut { get; init => field = value ?? DefaultToggleShortcut; } = DefaultToggleShortcut;
+    /// <summary>Stops the auto clicker and the mouse mover.</summary>
+    public string StopShortcut { get; init => field = value ?? DefaultStopShortcut; } = DefaultStopShortcut;
     public bool StartWithWindows { get; init; } = true;
     public List<PinnedItem> Pins { get; init => field = value ?? []; } = [];
     public Dictionary<string, AppState> Apps { get; init => field = value ?? []; } = [];

@@ -17,6 +17,11 @@ Checks that need a real screen, mouse or sign-in. Run them against a Release bui
 | Strip, menus and settings can be used by keyboard alone | Not yet checked |
 | Actions from an added app's right-click menu | Not yet checked |
 | Typing, Tab and a screen reader inside a panel app | Not yet checked |
+| Auto clicker clicks at the pointer and at a fixed point, and Ctrl+Alt+S stops it at 10 ms | Not yet checked |
+| Mouse mover moves and returns, and lets go when the mouse is taken | Not yet checked |
+| Auto clicker holds back over Deck and over a program running as administrator | Not yet checked |
+| Both stop on lock and sleep, and the mover returns after unlocking when set to | Not yet checked |
+| Neither tool starts while another program holds the stop shortcut | Passed 2026-12-24 |
 | Add, update and remove both samples from Settings | Passed 2026-12-24 |
 | A panel app cannot reach anything it did not ask for | Passed 2026-12-24 with a test app that tries |
 | Every theme draws correctly on the bar | Passed 2026-12-24 |

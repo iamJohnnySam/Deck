@@ -61,6 +61,9 @@
                             </Style>
                         </toolbar:PinIcon.Style>
                     </toolbar:PinIcon>
+                    <Ellipse Width="9" Height="9" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-6,0"
+                             Fill="OrangeRed" Stroke="White" StrokeThickness="1.5"
+                             Visibility="{Binding IsRunning, Converter={StaticResource ShowWhen}}" />
                 </Grid>
             </Button>
         </DataTemplate>

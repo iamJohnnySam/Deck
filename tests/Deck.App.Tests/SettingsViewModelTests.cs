@@ -182,6 +182,26 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void The_stop_shortcut_is_set_here_and_kept_free_of_other_uses()
+    {
+        hotkeys.TakenByOthers.Add("Ctrl+Alt+K");
+        var vm = new SettingsViewModel(machine, appearance, catalog, shortcuts, windows, [Main], stop: new(hotkeys, machine));
+        Assert.Equal("Ctrl+Alt+S", vm.StopShortcut);
+        vm.StopShortcut = "Ctrl+Alt+K";
+        Assert.NotNull(vm.StopShortcutError);
+        Assert.Equal("Ctrl+Alt+S", vm.StopShortcut);
+        vm.StopShortcut = "Ctrl+Alt+D";
+        Assert.NotNull(vm.StopShortcutError);
+        vm.ToggleShortcut = "Ctrl+Alt+S";
+        Assert.Contains("stops", vm.ShortcutError);
+        Assert.Equal("Ctrl+Alt+D", vm.ToggleShortcut);
+        vm.StopShortcut = "Ctrl+Alt+Q";
+        Assert.Null(vm.StopShortcutError);
+        vm.ToggleShortcut = "Ctrl+Alt+S";
+        Assert.Null(vm.ShortcutError);
+    }
+
+    [Fact]
     public async Task Changing_save_folder_copies_data_and_never_deletes_the_old_folder()
     {
         var sync = new SaveFolderSync(folder["root/data"], folder["root/baseline.json"], new ManualClock());

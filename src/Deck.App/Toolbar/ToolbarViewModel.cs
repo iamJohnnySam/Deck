@@ -30,7 +30,11 @@ public sealed partial class StripItem(string id, string name, string? glyph, Pin
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
-    public string Tip => IsMissing ? $"{Name} (Not found)" : Name;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Tip))]
+    public partial bool IsRunning { get; set; }
+
+    public string Tip => IsMissing ? $"{Name} (Not found)" : IsRunning ? $"{Name} (Running)" : Name;
 }
 
 /// <summary>What the toolbar shows and what its icons do.</summary>
@@ -54,6 +58,15 @@ public sealed partial class ToolbarViewModel : ObservableObject
         (this.catalog, this.appSettings, this.machine, this.launcher, this.windows) = (catalog, appSettings, machine, launcher, windows);
         machine.Changed += Refresh;
         catalog.Changed += Refresh;
+        foreach (var app in catalog.All.Where(a => a is IRunningApp))
+        {
+            ((IRunningApp)app).PropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName == nameof(IRunningApp.IsRunning) && Apps.FirstOrDefault(i => i.Id == app.Descriptor.Id) is { } item)
+                    item.IsRunning = ((IRunningApp)app).IsRunning;
+            };
+        }
+
         Refresh();
     }
 
@@ -276,7 +289,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
             catalog.StateOf(a.Descriptor.Id).Icon ?? (a.Descriptor.IconFile is null ? a.Descriptor.Icon : null),
             null,
             AppMenu.For(a.Descriptor),
-            catalog.StateOf(a.Descriptor.Id).Icon is null ? a.Descriptor.IconFile : null)));
+            catalog.StateOf(a.Descriptor.Id).Icon is null ? a.Descriptor.IconFile : null) { IsRunning = a is IRunningApp { IsRunning: true } }));
         Replace(Pins, machine.Current.Pins.Select(p => new StripItem(
             p.Id, p.Name, p.Icon ?? (p.Kind == PinKind.Link ? "\uE71B" : null), p, AppMenu.For(p))));
         MarkSelected();

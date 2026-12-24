@@ -2,7 +2,7 @@
 
 A Windows toolbar that waits at the edge of every monitor and slides out when you want it.
 
-> Early development. The toolbar, pins, themes, settings and added apps work. The auto clicker, mouse mover and sticky notes are still to come.
+> Early development. The toolbar, pins, themes, settings, added apps, auto clicker and mouse mover work. Sticky notes are still to come.
 
 ![Deck's appearance settings, showing the Web theme and the other colour themes](docs/images/settings.png)
 
@@ -11,6 +11,9 @@ A Windows toolbar that waits at the edge of every monitor and slides out when yo
 - **Opens from any monitor.** Rest the pointer on the screen edge, or press Ctrl+Alt+D. It is the same toolbar everywhere.
 - **Stays out of the way.** Opening by mouse never takes keyboard focus. Pressing or dragging at the edge, such as on a scrollbar, does not open it, and neither does the mouse over a full-screen app.
 - **Pins** programs, files, folders and links. Add them with **+**, or turn on **Keep open** and drag them in.
+- **Auto clicker.** Any mouse button, once or twice, from every 10 ms, at the pointer or a fixed point, until you stop it or after a set number.
+- **Mouse mover.** Moves the pointer a little and back when the PC has not been used for a while. Choose the wait, movement, days and hours. It lets go as soon as you take the mouse.
+- **One shortcut stops both:** Ctrl+Alt+S, which you can change. Neither starts without it, and both stop when Windows locks.
 - **Apps you can add.** Make one yourself, or ask any AI to make one with [this guide](docs/BUILD_AN_APP.md). You see what an app asks for before it is added.
 - **Eleven themes**, from colour gradients to matte patterns, each in light or dark, with your own accent colour on top.
 - **Settings for each item.** Right-click it and choose Settings.
