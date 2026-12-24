@@ -98,7 +98,7 @@ public sealed class GitHubClient(HttpClient http, Func<CancellationToken, Task<s
             if (await answer.Content.ReadFromJsonAsync<T>(ct).ConfigureAwait(false) is { } value)
                 return value;
         }
-        catch (Exception e) when (e is JsonException or HttpRequestException or IOException or NotSupportedException)
+        catch (Exception e) when (IsUnreadable(e, ct))
         {
         }
 
@@ -159,7 +159,8 @@ public sealed class GitHubClient(HttpClient http, Func<CancellationToken, Task<s
 
     private async Task<GitHubException> ExplainAsync(HttpResponseMessage answer, HttpMethod method, bool isSignedIn, CancellationToken ct)
     {
-        if (RetryAt(answer) is { } retryAt)
+        var message = await MessageAsync(answer, ct).ConfigureAwait(false);
+        if (RetryAt(answer, message) is { } retryAt)
         {
             return new(GitHubProblem.TooMany, isSignedIn
                 ? "GitHub has had too many requests for now."
@@ -181,7 +182,7 @@ public sealed class GitHubClient(HttpClient http, Func<CancellationToken, Task<s
             case HttpStatusCode.Gone:
                 return new(GitHubProblem.NotAllowed, "This repository has issues turned off.");
             case HttpStatusCode.UnprocessableEntity:
-                return new(GitHubProblem.Refused, $"GitHub refused the issue: {await MessageAsync(answer, ct).ConfigureAwait(false)}.");
+                return new(GitHubProblem.Refused, $"GitHub refused the issue: {message}.");
             case var status when (int)status >= 500 && method != HttpMethod.Get:
                 return Unclear();
             default:
@@ -192,7 +193,7 @@ public sealed class GitHubClient(HttpClient http, Func<CancellationToken, Task<s
     private static GitHubException Unclear() =>
         new(GitHubProblem.Unclear, "GitHub did not confirm this, so the issue may or may not have been added. Look for it in the list before sending again.");
 
-    private DateTimeOffset? RetryAt(HttpResponseMessage answer)
+    private DateTimeOffset? RetryAt(HttpResponseMessage answer, string message)
     {
         if (answer.StatusCode is not (HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests))
             return null;
@@ -202,7 +203,7 @@ public sealed class GitHubClient(HttpClient http, Func<CancellationToken, Task<s
         if (Header("x-ratelimit-remaining") == "0" && long.TryParse(Header("x-ratelimit-reset"), CultureInfo.InvariantCulture, out var reset)
             && reset is > 0 and < 253402300800)
             return DateTimeOffset.FromUnixTimeSeconds(reset);
-        return answer.StatusCode == HttpStatusCode.TooManyRequests ? now.AddMinutes(1) : null;
+        return answer.StatusCode == HttpStatusCode.TooManyRequests || message.Contains("rate limit", StringComparison.OrdinalIgnoreCase) ? now.AddMinutes(1) : null;
 
         string? Header(string name) => answer.Headers.TryGetValues(name, out var values) ? values.FirstOrDefault() : null;
     }
@@ -213,9 +214,14 @@ public sealed class GitHubClient(HttpClient http, Func<CancellationToken, Task<s
         {
             return (await answer.Content.ReadFromJsonAsync<ErrorData>(ct).ConfigureAwait(false))?.Message?.TrimEnd('.') ?? "no reason given";
         }
-        catch (Exception e) when (e is JsonException or HttpRequestException or IOException or NotSupportedException)
+        catch (Exception e) when (IsUnreadable(e, ct))
         {
             return "no reason given";
         }
     }
+
+    // An unknown character set is an InvalidOperationException, and a time-out while reading a cancelled task.
+    private static bool IsUnreadable(Exception e, CancellationToken ct) =>
+        e is JsonException or HttpRequestException or IOException or NotSupportedException or InvalidOperationException
+        || (e is OperationCanceledException && !ct.IsCancellationRequested);
 }

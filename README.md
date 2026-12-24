@@ -63,6 +63,8 @@ Public repositories can be read without signing in, but GitHub then allows only 
 - **GitHub CLI** uses the login of the [`gh`](https://cli.github.com) command, if you have it. Deck asks it for the token when needed and does not save it.
 - **Token** uses a [fine-grained token](https://github.com/settings/personal-access-tokens) that you paste. Give it only the repositories you want, with the **Issues** permission set to read and write.
 
+A note's repository name and any issue you have not sent yet are part of the note, so they are kept in your save folder.
+
 ## Where your files are
 
 | What | Where |

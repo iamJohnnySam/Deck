@@ -42,6 +42,7 @@ public sealed class GitHubNoteTests : IDisposable
     private readonly AppSettings settings;
     private readonly GitHubSignIn signIn;
     private string? cliToken = "cli-token";
+    private readonly List<GitHubNoteViewModel> closed = [];
     private int cliRuns;
     private GitHubFeeds feeds;
 
@@ -56,7 +57,7 @@ public sealed class GitHubNoteTests : IDisposable
 
     public void Dispose() => folder.Dispose();
 
-    private GitHubFeeds NewFeeds() => new(new(new HttpClient(server), signIn.TokenAsync, clock), signIn, new JsonFileStore(folder["cache"], clock), clock,
+    private GitHubFeeds NewFeeds() => new(new(new HttpClient(server), signIn.TokenAsync, clock), signIn, folder["cache"], clock,
         () => TimeSpan.FromMinutes(settings.Get<double>("refresh")));
 
     private GitHubNoteViewModel Open(string? repository = "o/r", string? id = null)
@@ -66,8 +67,36 @@ public sealed class GitHubNoteTests : IDisposable
             store.Update(id, n => n with { Repository = repository });
         var note = new NoteViewModel(store, id, clock);
         note.GitHub = new(note, feeds, opened.Add);
-        store.Changed += _ => note.Refresh();
+        // As in the app, a note that was closed hears of nothing more.
+        store.Changed += _ =>
+        {
+            if (!closed.Contains(note.GitHub))
+                note.Refresh();
+        };
         return note.GitHub;
+    }
+
+    private void Close(GitHubNoteViewModel note)
+    {
+        closed.Add(note);
+        note.Dispose();
+    }
+
+    private int Count(string start) => server.Requests.Count(r => r.StartsWith(start));
+
+    /// <summary>A note whose new issue is on its way until the hold is let go.</summary>
+    private (GitHubNoteViewModel Note, TaskCompletionSource Hold) Sending(HttpStatusCode status)
+    {
+        Choose("signIn", "GitHub CLI");
+        var note = Open();
+        Loaded(note);
+        note.DraftTitle = "Idea";
+        server.Answer = r => r.Method == HttpMethod.Post ? Json(Issue(7, "Idea"), status) : Json("[]");
+        var hold = server.Hold = new();
+        note.SendCommand.Execute(null);
+        Until(() => Count("POST") == 1);
+        server.Hold = null;
+        return (note, hold);
     }
 
     private void Choose(string key, object value) => Assert.True(settings.TrySet(key, SettingDefinition.Json(value), out var error), error);
@@ -335,6 +364,218 @@ public sealed class GitHubNoteTests : IDisposable
         note.RefreshCommand.Execute(null);
         Loaded(note);
         Assert.Equal((false, false), (note.IsSignInOffered, note.IsChangeOffered));
+    }
+
+    [Fact]
+    public void Hiding_a_note_while_it_sends_cannot_send_twice()
+    {
+        var (note, hold) = Sending(HttpStatusCode.Created);
+        Close(note);
+        var again = Open(null, store.Live.Single().Id);
+        Assert.True(again.IsSending);
+        again.SendCommand.Execute(null);
+        again.DraftBody = "typed after reopening";
+        hold.SetResult();
+        Until(() => !again.IsSending);
+        Assert.Equal(1, Count("POST"));
+        Assert.Contains("#7", again.Notice);
+        Assert.Equal("typed after reopening", store.Live.Single().Draft!.Body);
+    }
+
+    [Fact]
+    public void An_unclear_send_is_still_mentioned_after_reopening_and_after_a_restart()
+    {
+        var (note, hold) = Sending(HttpStatusCode.BadGateway);
+        Close(note);
+        // Deck may be ended before an answer comes, so the mark is on disk already.
+        Assert.Contains("sentAt", folder.Read($"data/notes/{store.Live.Single().Id}.json"));
+        hold.SetResult();
+        var id = store.Live.Single().Id;
+        var again = Open(null, id);
+        Until(() => !again.IsSending && !again.IsBusy);
+        Assert.Contains("may or may not", again.SendError);
+        feeds = NewFeeds();
+        var restarted = Open(null, id);
+        Assert.Contains("may already", restarted.SendError);
+        restarted.DraftBody = "more";
+        Assert.Contains("may already", restarted.SendError);
+    }
+
+    [Fact]
+    public void A_send_that_surely_failed_leaves_no_warning_behind()
+    {
+        var (note, hold) = Sending(HttpStatusCode.Forbidden);
+        hold.SetResult();
+        Until(() => !note.IsSending);
+        note.DraftBody = "more";
+        Assert.Equal("", note.SendError);
+    }
+
+    [Fact]
+    public void After_an_unclear_send_the_list_is_read_again_even_if_it_was_being_read()
+    {
+        Choose("signIn", "GitHub CLI");
+        var note = Open();
+        Loaded(note);
+        note.IsWriting = true;
+        note.DraftTitle = "Idea";
+        var slow = server.Hold = new();
+        note.RefreshCommand.Execute(null);
+        Until(() => Count("GET /repos/o/r/issues") == 2);
+        server.Hold = null;
+        server.Answer = r => r.Method == HttpMethod.Post ? Json("", HttpStatusCode.BadGateway) : Json($"[{Issue(8, "Idea")}]");
+        note.SendCommand.Execute(null);
+        Until(() => !note.IsSending && !note.IsBusy);
+        slow.TrySetResult();
+        Assert.Equal(8, note.Issues.Single().Number);
+        Assert.False(note.IsWriting);
+    }
+
+    [Fact]
+    public void An_unclear_send_says_when_the_list_is_old()
+    {
+        Choose("signIn", "GitHub CLI");
+        var note = Open();
+        Loaded(note);
+        note.DraftTitle = "Idea";
+        server.Answer = r => r.Method == HttpMethod.Post ? Json("", HttpStatusCode.BadGateway) : throw new HttpRequestException();
+        note.SendCommand.Execute(null);
+        Until(() => !note.IsSending && !note.IsBusy);
+        Assert.Contains("could not be updated", note.SendError);
+    }
+
+    [Fact]
+    public void A_change_that_is_not_in_the_draft_does_not_keep_a_sent_draft()
+    {
+        var (note, hold) = Sending(HttpStatusCode.Created);
+        store.Update(store.Live.Single().Id, n => n with { Colour = "Pink", Draft = n.Draft! with { Labels = [] } });
+        hold.SetResult();
+        Until(() => !note.IsSending);
+        Assert.Null(store.Live.Single().Draft);
+    }
+
+    [Fact]
+    public void An_added_issue_is_not_lost_to_a_refresh_that_began_before_it()
+    {
+        Choose("signIn", "GitHub CLI");
+        var note = Open();
+        Loaded(note);
+        note.DraftTitle = "Idea";
+        server.Answer = _ => Json("[]");
+        var slow = server.Hold = new();
+        note.RefreshCommand.Execute(null);
+        Until(() => Count("GET /repos/o/r/issues") == 2);
+        server.Hold = null;
+        server.Answer = _ => Json(Issue(7, "Idea"), HttpStatusCode.Created);
+        note.SendCommand.Execute(null);
+        Until(() => !note.IsSending);
+        slow.TrySetResult();
+        Loaded(note);
+        Assert.Equal(7, note.Issues.Single().Number);
+    }
+
+    [Fact]
+    public void A_limit_met_while_sending_also_stops_the_refreshes_and_says_when()
+    {
+        Choose("signIn", "GitHub CLI");
+        var note = Open();
+        Loaded(note);
+        note.DraftTitle = "Idea";
+        server.Answer = _ =>
+        {
+            var answer = Json("{}", HttpStatusCode.Forbidden);
+            answer.Headers.Add("Retry-After", "1800");
+            return answer;
+        };
+        note.SendCommand.Execute(null);
+        Until(() => !note.IsSending);
+        Assert.Contains("again at", note.SendError);
+        var before = server.Requests.Count;
+        clock.Now = clock.Now.AddMinutes(20);
+        note.Tick();
+        Assert.Equal(before, server.Requests.Count);
+    }
+
+    [Fact]
+    public void Changing_the_repository_can_be_cancelled_and_keeps_the_old_one_until_then()
+    {
+        var note = Open();
+        Loaded(note);
+        note.ChangeRepositoryCommand.Execute(null);
+        Assert.Equal((true, false, "o/r"), (note.IsChoosing, note.HasRepository, note.RepositoryText));
+        Assert.Equal("o/r", store.Live.Single().Repository);
+        note.CancelChangeCommand.Execute(null);
+        Assert.True(note.HasRepository);
+        note.ChangeRepositoryCommand.Execute(null);
+        note.RepositoryText = "o/new";
+        note.ShowIssuesCommand.Execute(null);
+        Assert.Equal((true, "o/new"), (note.HasRepository, store.Live.Single().Repository));
+    }
+
+    [Fact]
+    public void Labels_are_read_again_after_a_failure_and_follow_the_draft()
+    {
+        Choose("signIn", "GitHub CLI");
+        var note = Open();
+        Loaded(note);
+        store.Update(store.Live.Single().Id, n => n with { Draft = new() { Title = "x", Labels = ["bug"] } });
+        server.Answer = _ => Json("{}", HttpStatusCode.NotFound);
+        note.IsWriting = true;
+        Until(() => note.Labels.Count == 1);
+        note.IsWriting = false;
+        server.Answer = r => r.RequestUri!.AbsolutePath.EndsWith("/labels") ? Json("""[{ "name": "bug", "color": "ff0000" }, { "name": "idea", "color": "00ff00" }]""") : Json("[]");
+        note.IsWriting = true;
+        Until(() => note.Labels.Count == 2);
+        Assert.True(note.Labels[0].IsOn);
+        store.Update(store.Live.Single().Id, n => n with { Draft = null });
+        Assert.DoesNotContain(note.Labels, l => l.IsOn);
+    }
+
+    [Fact]
+    public void Signing_out_removes_what_only_the_sign_in_could_see()
+    {
+        Choose("signIn", "GitHub CLI");
+        server.Answer = _ => Json($"[{Issue(1, "Private")}]");
+        var note = Open();
+        Loaded(note);
+        server.Answer = _ => Json("{}", HttpStatusCode.NotFound);
+        Choose("signIn", "None");
+        Loaded(note);
+        Assert.Empty(note.Issues);
+        foreach (var file in Directory.EnumerateFiles(folder.Path, "*", SearchOption.AllDirectories))
+            Assert.DoesNotContain("Private", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void Settings_that_did_not_change_ask_nothing()
+    {
+        Loaded(Open());
+        settings.Reload();
+        Assert.Single(server.Requests);
+    }
+
+    [Fact]
+    public void Repositories_with_similar_names_do_not_share_saved_issues()
+    {
+        server.Answer = _ => Json($"[{Issue(1, "Mine")}]");
+        Loaded(Open("a/b--c"));
+        server.Answer = _ => throw new HttpRequestException();
+        var other = Open("a--b/c");
+        Loaded(other);
+        Assert.Empty(other.Issues);
+    }
+
+    [Fact]
+    public void A_refresh_without_news_leaves_the_list_alone()
+    {
+        server.Answer = _ => Json($"[{Issue(1, "Same", labels: "{ \"name\": \"bug\", \"color\": \"ff0000\" }")}]");
+        var note = Open();
+        Loaded(note);
+        var before = note.Issues;
+        note.RefreshCommand.Execute(null);
+        Loaded(note);
+        Assert.Equal(2, server.Requests.Count);
+        Assert.Same(before, note.Issues);
     }
 
     [Fact]

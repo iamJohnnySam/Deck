@@ -48,6 +48,7 @@ public sealed partial class NoteViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsWaiting { get; set; }
 
+    internal NoteStore Store => store;
     public Note Note { get; private set; }
     public string Id => Note.Id;
     public bool IsChecklist => Note.Kind == NoteKind.Checklist;

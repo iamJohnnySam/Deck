@@ -19,6 +19,11 @@ public sealed record IssueDraft
     public string Title { get; init => field = value ?? ""; } = "";
     public string Body { get; init => field = value ?? ""; } = "";
     public List<string> Labels { get; init => field = value ?? []; } = [];
+
+    /// <summary>Set before it is sent, and cleared once it is known whether that worked. So if it is there, the issue may exist already.</summary>
+    public DateTimeOffset? SentAt { get; init; }
+
+    public bool SameText(IssueDraft? other) => other is not null && Title == other.Title && Body == other.Body && Labels.SequenceEqual(other.Labels);
 }
 
 public sealed record CheckItem(string Text, bool IsDone = false);

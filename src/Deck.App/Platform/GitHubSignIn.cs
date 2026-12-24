@@ -15,13 +15,13 @@ public sealed class GitHubSignIn
     private readonly AppSettings settings;
     private readonly Func<CancellationToken, Task<string?>> askCli;
     private string? fromCli;
-    private string? known;
+    private (string Mode, string? Token) known;
 
     /// <param name="askCli">Gives the GitHub CLI's token, or null when it has none.</param>
     public GitHubSignIn(AppSettings settings, Func<CancellationToken, Task<string?>> askCli)
     {
         (this.settings, this.askCli) = (settings, askCli);
-        known = Saved();
+        known = Current();
         settings.Changed += OnSettingChanged;
     }
 
@@ -82,7 +82,7 @@ public sealed class GitHubSignIn
             }
             catch (OperationCanceledException)
             {
-                process.Kill();
+                process.Kill(entireProcessTree: true);
                 ct.ThrowIfCancellationRequested();
                 return null;
             }
@@ -111,20 +111,17 @@ public sealed class GitHubSignIn
     {
         if (key is not ("signIn" or "token"))
             return;
-        fromCli = null;
-        if (key == "token")
-        {
-            // Pasting a token means wanting to use it. The event also comes when nothing changed, such as after a sync.
-            var now = Saved();
-            var isNew = now is not null && now != known;
-            known = now;
-            if (isNew && settings.Get<string>("signIn") != Pasted)
-            {
-                settings.TrySet("signIn", SettingDefinition.Json(Pasted), out _);
-                return;
-            }
-        }
-
+        var (before, now) = (known, Current());
+        // The event also comes when nothing changed, such as after a sync.
+        if (now == before)
+            return;
+        (known, fromCli) = (now, null);
+        // Pasting a token means wanting to use it. This comes back here with the new mode.
+        if (now.Token is not null && now.Token != before.Token && now.Mode != Pasted
+            && settings.TrySet("signIn", SettingDefinition.Json(Pasted), out _))
+            return;
         Changed?.Invoke();
     }
+
+    private (string Mode, string? Token) Current() => (settings.Get<string>("signIn"), Saved());
 }

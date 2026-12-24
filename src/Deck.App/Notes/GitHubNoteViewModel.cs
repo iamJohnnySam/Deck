@@ -7,6 +7,7 @@ namespace Deck.App.Notes;
 
 public sealed partial class LabelChoice(IssueLabel label, bool isOn, Action changed) : ObservableObject
 {
+    public IssueLabel Label => label;
     public string Name => label.Name;
     public string Colour => label.Colour;
 
@@ -23,12 +24,17 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
     private readonly GitHubFeeds feeds;
     private readonly Action<string> openLink;
     private GitHubFeed? feed;
+    private readonly IssueSender sender;
     private string shownRepository = "";
-    private GitHubProblem? sendProblem;
+    private (GitHubFeed Feed, int Generation)? labelsFrom;
+    private bool isChanging;
 
     public GitHubNoteViewModel(NoteViewModel note, GitHubFeeds feeds, Action<string> openLink)
     {
         (this.note, this.feeds, this.openLink) = (note, feeds, openLink);
+        sender = feeds.SenderFor(note.Id);
+        sender.Changed += ShowSender;
+        sender.BecameUnclear += StopWriting;
         NoteChanged();
     }
 
@@ -40,8 +46,9 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string RepositoryError { get; private set; } = "";
 
-    public bool HasRepository => feed is not null;
-    public bool IsChoosing => feed is null;
+    public bool HasRepository => feed is not null && !isChanging;
+    public bool IsChoosing => !HasRepository;
+    public bool CanCancelChange => isChanging;
     public IReadOnlyList<Issue> Issues => feed?.List.Issues ?? [];
     public bool IsBusy => feed?.IsBusy == true;
 
@@ -68,7 +75,7 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>A different sign-in may solve what went wrong.</summary>
-    public bool IsSignInOffered => MaySignInHelp(feed?.Problem?.Problem) || (SendError.Length > 0 && MaySignInHelp(sendProblem));
+    public bool IsSignInOffered => MaySignInHelp(feed?.Problem?.Problem) || MaySignInHelp(sender.Problem);
     public bool IsChangeOffered => feed?.Problem?.Problem == GitHubProblem.NotFound;
 
     public string DraftTitle
@@ -93,16 +100,14 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool IsWriting { get; set; }
 
-    [ObservableProperty]
-    public partial bool IsSending { get; private set; }
+    public bool IsSending => sender.IsSending;
+    public string SendText => IsSending ? "Adding..." : "Add issue";
+    public string Notice => sender.Notice;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSignInOffered))]
-    public partial string SendError { get; private set; } = "";
-
-    /// <summary>Good news, such as the number of the issue just added.</summary>
-    [ObservableProperty]
-    public partial string Notice { get; private set; } = "";
+    /// <summary>What went wrong with sending, or a warning that the draft may have been added earlier.</summary>
+    public string SendError => sender.Error.Length > 0 ? sender.Error
+        : !IsSending && Draft.SentAt is { } at ? $"This may already have been added on {at.ToLocalTime():g}. Look for it in the list before sending again."
+        : "";
 
     /// <summary>Call once a second.</summary>
     public void Tick()
@@ -120,7 +125,7 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
             if (feed is not null)
                 feed.Changed -= ShowFeed;
             feed = RepositoryName.TryParse(shownRepository, out var repository) ? feeds.For(repository!) : null;
-            (RepositoryText, Labels, Notice, SendError) = (shownRepository, [], "", "");
+            (RepositoryText, Labels, labelsFrom, isChanging) = (shownRepository, [], null, false);
             if (feed is not null)
             {
                 feed.Changed += ShowFeed;
@@ -131,11 +136,15 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
                 _ = LoadLabelsAsync();
         }
 
+        if (!Labels.Where(l => l.IsOn).Select(l => l.Name).ToHashSet().SetEquals(Draft.Labels))
+            ShowLabels([.. Labels.Select(l => l.Label)]);
         OnPropertyChanged(string.Empty);
     }
 
     public void Dispose()
     {
+        sender.Changed -= ShowSender;
+        sender.BecameUnclear -= StopWriting;
         if (feed is not null)
             feed.Changed -= ShowFeed;
     }
@@ -149,7 +158,7 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
             return;
         }
 
-        RepositoryError = "";
+        (RepositoryError, isChanging) = ("", false);
         note.SaveGitHub(n => n with { Repository = repository!.ToString() });
         NoteChanged();
     }
@@ -157,16 +166,21 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Refresh() => _ = feed?.RefreshAsync();
 
-    /// <summary>Goes back to choosing a repository. The draft stays.</summary>
+    /// <summary>Goes back to choosing a repository. The old one stays until another is chosen, and the draft stays too.</summary>
     [RelayCommand]
     private void ChangeRepository()
     {
         if (IsSending)
             return;
-        var was = shownRepository;
-        note.SaveGitHub(n => n with { Repository = "" });
-        NoteChanged();
-        RepositoryText = was;
+        (isChanging, RepositoryText, RepositoryError) = (true, shownRepository, "");
+        OnPropertyChanged(string.Empty);
+    }
+
+    [RelayCommand]
+    private void CancelChange()
+    {
+        (isChanging, RepositoryError) = (false, "");
+        OnPropertyChanged(string.Empty);
     }
 
     [RelayCommand]
@@ -182,76 +196,43 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
     private void StopWriting() => IsWriting = false;
 
     [RelayCommand]
-    private async Task SendAsync()
-    {
-        if (feed is not { } to || IsSending)
-            return;
-        var draft = Draft;
-        if (string.IsNullOrWhiteSpace(draft.Title))
-        {
-            sendProblem = null;
-            SendError = "Give the issue a title.";
-            return;
-        }
-
-        (IsSending, SendError, Notice) = (true, "", "");
-        try
-        {
-            var made = await to.AddAsync(draft.Title, draft.Body, draft.Labels);
-            // Anything typed since it was sent is not in the issue, so it stays.
-            if (Draft == draft)
-            {
-                note.SaveGitHub(n => n with { Draft = null });
-                foreach (var label in Labels)
-                    label.IsOn = false;
-                IsWriting = false;
-            }
-
-            Notice = draft.Labels.Except(made.Labels.Select(l => l.Name), StringComparer.OrdinalIgnoreCase).Any()
-                ? $"Added as #{made.Number}, but without its labels. Your sign-in cannot set them."
-                : $"Added as #{made.Number}.";
-        }
-        catch (GitHubException e)
-        {
-            sendProblem = e.Problem;
-            SendError = e.Message;
-            if (e.Problem == GitHubProblem.Unclear)
-                await to.RefreshAsync();
-        }
-        finally
-        {
-            IsSending = false;
-            OnPropertyChanged(string.Empty);
-        }
-    }
+    private Task SendAsync() => feed is null ? Task.CompletedTask : sender.SendAsync(note.Store, feed);
 
     partial void OnIsWritingChanged(bool value)
     {
         if (value)
         {
-            Notice = "";
+            sender.Clear();
             _ = LoadLabelsAsync();
         }
     }
 
     private async Task LoadLabelsAsync()
     {
-        if (feed is not { } from || Labels.Count > 0)
+        if (feed is not { } from || labelsFrom == (from, from.Generation))
             return;
-        IReadOnlyList<IssueLabel> found = [];
+        var asked = from.Generation;
         try
         {
-            found = await from.GetLabelsAsync();
+            var found = await from.GetLabelsAsync();
+            if (feed != from || asked != from.Generation)
+                return;
+            labelsFrom = (from, asked);
+            ShowLabels(found);
         }
         catch (GitHubException)
         {
             // An issue can be added without labels, and the list already says what is wrong.
+            if (feed == from)
+                ShowLabels([]);
         }
+    }
 
-        if (feed != from)
-            return;
+    /// <summary>Shows these, and any in the draft that are not among them.</summary>
+    private void ShowLabels(IReadOnlyList<IssueLabel> known)
+    {
         var chosen = Draft.Labels;
-        Labels = [.. found.Concat(chosen.Except(found.Select(l => l.Name)).Select(l => new IssueLabel(l, "")))
+        Labels = [.. known.Concat(chosen.Except(known.Select(l => l.Name)).Select(l => new IssueLabel(l, "")))
             .Select(l => new LabelChoice(l, chosen.Contains(l.Name), SaveLabels))];
     }
 
@@ -261,7 +242,7 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
     {
         var draft = change(Draft);
         note.SaveGitHub(n => n with { Draft = draft is { Title: "", Body: "", Labels.Count: 0 } ? null : draft });
-        SendError = "";
+        sender.Clear();
         OnPropertyChanged(nameof(DraftTitle));
         OnPropertyChanged(nameof(DraftBody));
         OnPropertyChanged(nameof(HasDraft));
@@ -281,6 +262,20 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(IsSignInOffered));
         OnPropertyChanged(nameof(IsChangeOffered));
+        // Another sign-in may see other labels.
+        if (IsWriting && !IsBusy && feed?.Problem is null)
+            _ = LoadLabelsAsync();
+    }
+
+    private void ShowSender()
+    {
+        OnPropertyChanged(nameof(IsSending));
+        OnPropertyChanged(nameof(SendText));
+        OnPropertyChanged(nameof(SendError));
+        OnPropertyChanged(nameof(Notice));
+        OnPropertyChanged(nameof(IsSignInOffered));
+        if (!IsSending && !HasDraft && Notice.Length > 0)
+            IsWriting = false;
     }
 
     private static bool MaySignInHelp(GitHubProblem? problem) => problem is GitHubProblem.SignIn or GitHubProblem.NotFound or GitHubProblem.NotAllowed;

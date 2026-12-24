@@ -135,6 +135,26 @@ public class GitHubClientTests
     }
 
     [Fact]
+    public async Task A_secondary_limit_without_a_time_is_still_a_limit()
+    {
+        server.Answer = _ => FakeGitHub.Json("""{ "message": "You have exceeded a secondary rate limit." }""", HttpStatusCode.Forbidden);
+        var problem = await Assert.ThrowsAsync<GitHubException>(() => client.CreateIssueAsync(Repo, "x", "", [], Ct));
+        Assert.Equal((GitHubProblem.TooMany, clock.Now.AddMinutes(1)), (problem.Problem, problem.RetryAt));
+    }
+
+    [Fact]
+    public async Task An_unreadable_answer_to_a_send_is_unclear()
+    {
+        server.Answer = _ =>
+        {
+            var answer = FakeGitHub.Json("{}", HttpStatusCode.Created);
+            answer.Content.Headers.ContentType!.CharSet = "nonsense";
+            return answer;
+        };
+        Assert.Equal(GitHubProblem.Unclear, (await Assert.ThrowsAsync<GitHubException>(() => client.CreateIssueAsync(Repo, "x", "", [], Ct))).Problem);
+    }
+
+    [Fact]
     public async Task No_connection_is_offline_and_nonsense_is_a_failure()
     {
         server.Answer = _ => throw new HttpRequestException("no such host", new SocketException());

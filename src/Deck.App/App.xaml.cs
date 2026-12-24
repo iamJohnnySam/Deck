@@ -114,13 +114,13 @@ public sealed partial class App : Application
         TrayIcon? tray = null;
         WindowService? windows = null;
         var launcher = new ItemLauncher();
-        var signIn = new GitHubSignIn(appSettings.For(NotesApp.Description), GitHubSignIn.AskCliAsync);
+        var signIn = new GitHubSignIn(appSettings.For(NotesApp.Description), ct => Task.Run(() => GitHubSignIn.AskCliAsync(ct), ct));
         var web = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(10) })
         {
             Timeout = TimeSpan.FromSeconds(20),
         };
         disposables.Push(web);
-        var gitHub = new GitHubFeeds(new(web, signIn.TokenAsync, clock), signIn, new JsonFileStore(Path.Combine(paths.Root, "github"), clock), clock,
+        var gitHub = new GitHubFeeds(new(web, signIn.TokenAsync, clock), signIn, Path.Combine(paths.Root, "github"), clock,
             () => TimeSpan.FromMinutes(appSettings.For(NotesApp.Description).Get<double>("refresh")));
         notes = new NotesApp(new(
             new NoteStore(dataStore, folderSync, paths.Data, clock),

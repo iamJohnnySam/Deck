@@ -39,6 +39,8 @@ public sealed partial class NoteWindow : Window, INoteWindow
         DataContext = model;
         Words.Visibility = HasText ? Visibility.Visible : Visibility.Collapsed;
         Issues.Visibility = model.IsGitHub ? Visibility.Visible : Visibility.Collapsed;
+        if (model.IsGitHub)
+            (MinWidth, MinHeight) = (260, 280);
         ShowText();
         ShowLook();
         ShowFont();

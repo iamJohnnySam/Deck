@@ -21,7 +21,10 @@
             <TextBlock Text="Which repository? Enter owner/name, or paste its address." TextWrapping="Wrap" Margin="0,0,0,8" />
             <TextBox x:Name="Repository" Text="{Binding RepositoryText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" AutomationProperties.Name="Repository" KeyDown="OnRepositoryKey" />
             <TextBlock Style="{StaticResource Words}" FontWeight="SemiBold" Margin="0,0,0,8" Text="{Binding RepositoryError}" />
-            <Button Content="Show issues" Command="{Binding ShowIssuesCommand}" />
+            <WrapPanel>
+                <Button Content="Show issues" Margin="0,0,6,0" Command="{Binding ShowIssuesCommand}" />
+                <Button Content="Cancel" Command="{Binding CancelChangeCommand}" Visibility="{Binding CanCancelChange, Converter={StaticResource ShowWhen}}" />
+            </WrapPanel>
         </StackPanel>
         <DockPanel Visibility="{Binding HasRepository, Converter={StaticResource ShowWhen}}">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
@@ -34,6 +37,11 @@
             </WrapPanel>
             <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
                 <TextBlock Style="{StaticResource Words}" FontWeight="SemiBold" Margin="0,0,0,6" Text="{Binding Notice}" />
+                <TextBlock Style="{StaticResource Words}" FontWeight="SemiBold" Margin="0,0,0,6" Text="{Binding SendError}" AutomationProperties.LiveSetting="Assertive" />
+                <StackPanel Orientation="Horizontal" Visibility="{Binding IsWriting, Converter={StaticResource ShowWhen}}">
+                    <Button Content="{Binding SendText}" ToolTip="Ctrl+Enter" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,6,0" Command="{Binding SendCommand}" />
+                    <Button Content="Close" ToolTip="Keeps the draft" Command="{Binding StopWritingCommand}" />
+                </StackPanel>
                 <Button Content="{Binding WriteText}" Command="{Binding WriteCommand}" Click="OnWrite">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -71,11 +79,6 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                    <TextBlock Style="{StaticResource Words}" FontWeight="SemiBold" Margin="0,8,0,0" Text="{Binding SendError}" AutomationProperties.LiveSetting="Assertive" />
-                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Content="Add issue" ToolTip="Ctrl+Enter" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,6,0" Command="{Binding SendCommand}" />
-                        <Button Content="Close" ToolTip="Keeps the draft" Command="{Binding StopWritingCommand}" />
-                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
             <ItemsControl ItemsSource="{Binding Issues}" Focusable="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
