@@ -33,7 +33,7 @@
     <DockPanel ContextMenu="{StaticResource NoteMenu}" Background="Transparent">
         <DockPanel DockPanel.Dock="Top" Height="30" Background="{DynamicResource NoteBar}">
             <Button DockPanel.Dock="Left" Style="{StaticResource NoteButton}" Content="&#xE710;" ToolTip="New note" Click="OnNew" Margin="2,0,0,0" />
-            <Button DockPanel.Dock="Right" Style="{StaticResource NoteButton}" Content="&#xE8BB;" ToolTip="Hide note" Click="OnHide" Margin="0,0,2,0" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource NoteButton}" Content="&#xE711;" ToolTip="Hide note" Click="OnHide" Margin="0,0,2,0" />
             <Button DockPanel.Dock="Right" Style="{StaticResource NoteButton}" Content="&#xE712;" ToolTip="Options" Click="OnMenu" />
             <TextBlock x:Name="Pinned" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,4,0" FontFamily="{DynamicResource IconFont}" FontSize="11"
                        Text="&#xE718;" Visibility="Collapsed" AutomationProperties.Name="Stays on top" />
@@ -47,9 +47,9 @@
             <ToggleButton Style="{StaticResource NoteButton}" Content="&#xE8FD;" ToolTip="Bullets (Ctrl+Shift+L)" Command="EditingCommands.ToggleBullets" CommandTarget="{Binding ElementName=Words}" Focusable="False" />
         </StackPanel>
         <Grid DockPanel.Dock="Top" Margin="10,8,10,2">
-            <TextBox x:Name="TitleBox" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" Template="{StaticResource PlainText}" FontWeight="SemiBold" FontSize="14"
+            <TextBox x:Name="TitleBox" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" Template="{StaticResource PlainText}" Padding="0" FontWeight="SemiBold" FontSize="14"
                      Foreground="{DynamicResource NoteInk}" CaretBrush="{DynamicResource NoteInk}" ContextMenu="{StaticResource NoteMenu}" AutomationProperties.Name="Title" />
-            <TextBlock Text="Title" Margin="3,0,0,0" FontWeight="SemiBold" FontSize="14" Opacity="0.6" IsHitTestVisible="False">
+            <TextBlock Text="Title" Margin="2,0,0,0" FontWeight="SemiBold" FontSize="14" Opacity="0.6" IsHitTestVisible="False">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -100,7 +100,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel Visibility="{Binding IsShown, Converter={StaticResource ShowWhen}}" Background="Transparent">
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource NoteButton}" FontSize="10" Content="&#xE8BB;" ToolTip="Remove line" Click="OnRemoveLine" VerticalAlignment="Top" />
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource NoteButton}" FontSize="10" Content="&#xE711;" ToolTip="Remove line" Click="OnRemoveLine" VerticalAlignment="Top" />
                                     <Thumb DockPanel.Dock="Left" Width="14" Cursor="SizeNS" DragDelta="OnDragLine" ToolTip="Drag to move, or press Alt+Up and Alt+Down in the line">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
@@ -111,7 +111,7 @@
                                         </Thumb.Template>
                                     </Thumb>
                                     <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsDone}" MinWidth="0" Padding="0" Margin="2,0,4,0" VerticalAlignment="Top" MinHeight="28" AutomationProperties.Name="{Binding Text}" />
-                                    <TextBox x:Name="Line" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Template="{StaticResource PlainText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                    <TextBox x:Name="Line" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Template="{StaticResource PlainText}" Padding="0" TextWrapping="Wrap" VerticalAlignment="Center"
                                              Foreground="{DynamicResource NoteInk}" CaretBrush="{DynamicResource NoteInk}" PreviewKeyDown="OnLineKey" ContextMenu="{StaticResource NoteMenu}" AutomationProperties.Name="Line" />
                                 </DockPanel>
                                 <DataTemplate.Triggers>

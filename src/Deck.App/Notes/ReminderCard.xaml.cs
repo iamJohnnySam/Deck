@@ -47,7 +47,7 @@ public sealed partial class ReminderCard : Window
         }
 
         var minutes = app.SnoozeTime.TotalMinutes;
-        SnoozeText = minutes == 1 ? "1 minute" : $"{minutes:0} minutes";
+        SnoozeText = minutes == 1 ? "In 1 minute" : $"In {minutes:0} minutes";
         if (!ReferenceEquals(Reminders.ItemsSource, app.Due))
             Reminders.ItemsSource = app.Due;
         if (IsVisible)

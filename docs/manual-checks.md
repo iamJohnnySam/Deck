@@ -21,6 +21,13 @@ Checks that need a real screen, mouse or sign-in. Run them against a Release bui
 | Mouse mover moves and returns, and lets go when the mouse is taken | Not yet checked |
 | Auto clicker holds back over Deck and over a program running as administrator | Not yet checked |
 | Both stop on lock and sleep, and the mover returns after unlocking when set to | Not yet checked |
+| Typing, formatting, bullets, paste and undo in a note by keyboard | Not yet checked |
+| Dragging, resizing and colouring a note, and dragging checklist lines | Not yet checked |
+| Notes return to the right place at 100% and 150% scaling and after unplugging a monitor | Not yet checked |
+| A reminder's card and notification appear while typing elsewhere, without taking focus, and wait during full screen | Not yet checked |
+| Notes survive signing out and restarting Windows | Not yet checked |
+| Notes, panel and reminder card draw correctly, light and dark | Passed 2026-12-24 |
+| Edits survive Deck being ended by force after 2 seconds | Passed 2026-12-24 |
 | Neither tool starts while another program holds the stop shortcut | Passed 2026-12-24 |
 | Add, update and remove both samples from Settings | Passed 2026-12-24 |
 | A panel app cannot reach anything it did not ask for | Passed 2026-12-24 with a test app that tries |
