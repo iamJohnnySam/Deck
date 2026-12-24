@@ -166,7 +166,7 @@ public sealed class NotesApp : IDeckApp
             if (model.IsGitHub)
                 model.GitHub = new(model, services.GitHub, services.OpenLink);
             var window = services.NewWindow(model, this);
-            var place = PlaceOf(id) ?? NewPlace();
+            var place = PlaceOf(id) ?? NewPlace(model.IsGitHub ? 1.3 : 1);
             window.Place(NotePlacement.Fit(place.Rect(), services.Monitors.Current), place.OnTop);
             open[id] = shown = new(window) { Placed = window.Bounds };
             window.Model.IsWaiting = Due.Any(n => n.Id == id);
@@ -395,11 +395,11 @@ public sealed class NotesApp : IDeckApp
     }
 
     /// <summary>In the middle of the screen in use, a step away from any note already there.</summary>
-    private NotePlace NewPlace()
+    private NotePlace NewPlace(double scale)
     {
         var monitors = services.Monitors.Current;
         var monitor = monitors.FirstOrDefault(m => m.Bounds.Contains(services.Pointer.Position)) ?? monitors.FirstOrDefault(m => m.IsPrimary) ?? monitors[0];
-        var (size, step, area) = ((int)(280 * monitor.Scale), (int)(32 * monitor.Scale), monitor.WorkArea);
+        var (size, step, area) = ((int)(280 * scale * monitor.Scale), (int)(32 * monitor.Scale), monitor.WorkArea);
         var (x, y) = (area.X + (area.Width - size) / 2, area.Y + (area.Height - size) / 3);
         for (var i = 0; i < 12 && open.Values.Any(o => Math.Abs(o.Window.Bounds.X - x) < step / 2 && Math.Abs(o.Window.Bounds.Y - y) < step / 2); i++)
             (x, y) = (x + step, y + step);

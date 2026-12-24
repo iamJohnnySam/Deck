@@ -13,6 +13,8 @@ public sealed partial class GitHubNoteView : UserControl
 {
     public GitHubNoteView() => InitializeComponent();
 
+    public event RoutedEventHandler? SignInAsked;
+
     private GitHubNoteViewModel? Model => DataContext as GitHubNoteViewModel;
 
     public void TakeFocus()
@@ -22,6 +24,8 @@ public sealed partial class GitHubNoteView : UserControl
         else
             MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
+
+    private void OnSignIn(object sender, RoutedEventArgs e) => SignInAsked?.Invoke(this, e);
 
     private void OnRepositoryKey(object sender, KeyEventArgs e)
     {

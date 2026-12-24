@@ -76,6 +76,18 @@ public sealed class NotesAppTests : IDisposable
         return created;
     }
 
+    [Fact]
+    public void A_GitHub_note_starts_large_enough_for_its_form_and_disappears_if_never_used()
+    {
+        app.Invoke("note");
+        app.Invoke("github");
+        var (id, window) = windows.Last();
+        Assert.True(window.Bounds.Width > windows.Values.First().Bounds.Width);
+        Assert.True(window.Bounds.Height >= window.Bounds.Width);
+        app.Hide(id);
+        Assert.Null(app.Store.Find(id));
+    }
+
     private FakeNote New(string action = "note", string text = "hello")
     {
         app.Invoke(action);

@@ -24,6 +24,7 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
     private readonly Action<string> openLink;
     private GitHubFeed? feed;
     private string shownRepository = "";
+    private GitHubProblem? sendProblem;
 
     public GitHubNoteViewModel(NoteViewModel note, GitHubFeeds feeds, Action<string> openLink)
     {
@@ -66,6 +67,10 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>A different sign-in may solve what went wrong.</summary>
+    public bool IsSignInOffered => MaySignInHelp(feed?.Problem?.Problem) || (SendError.Length > 0 && MaySignInHelp(sendProblem));
+    public bool IsChangeOffered => feed?.Problem?.Problem == GitHubProblem.NotFound;
+
     public string DraftTitle
     {
         get => Draft.Title;
@@ -92,6 +97,7 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
     public partial bool IsSending { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSignInOffered))]
     public partial string SendError { get; private set; } = "";
 
     /// <summary>Good news, such as the number of the issue just added.</summary>
@@ -183,6 +189,7 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
         var draft = Draft;
         if (string.IsNullOrWhiteSpace(draft.Title))
         {
+            sendProblem = null;
             SendError = "Give the issue a title.";
             return;
         }
@@ -206,6 +213,7 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
         }
         catch (GitHubException e)
         {
+            sendProblem = e.Problem;
             SendError = e.Message;
             if (e.Problem == GitHubProblem.Unclear)
                 await to.RefreshAsync();
@@ -271,7 +279,11 @@ public sealed partial class GitHubNoteViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Issues));
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(IsSignInOffered));
+        OnPropertyChanged(nameof(IsChangeOffered));
     }
+
+    private static bool MaySignInHelp(GitHubProblem? problem) => problem is GitHubProblem.SignIn or GitHubProblem.NotFound or GitHubProblem.NotAllowed;
 
     private static string Age(TimeSpan age) => age switch
     {

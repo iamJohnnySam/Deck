@@ -28,6 +28,10 @@
                 <Button DockPanel.Dock="Right" Style="{DynamicResource NoteButton}" Content="&#xE72C;" ToolTip="Refresh" Command="{Binding RefreshCommand}" VerticalAlignment="Top" />
                 <TextBlock Style="{StaticResource Words}" VerticalAlignment="Center" Text="{Binding Status}" AutomationProperties.LiveSetting="Off" />
             </DockPanel>
+            <WrapPanel DockPanel.Dock="Top">
+                <Button Content="Sign in" Margin="0,0,6,6" Click="OnSignIn" ToolTip="Opens the settings for sticky notes" Visibility="{Binding IsSignInOffered, Converter={StaticResource ShowWhen}}" />
+                <Button Content="Change repository" Margin="0,0,0,6" Command="{Binding ChangeRepositoryCommand}" Visibility="{Binding IsChangeOffered, Converter={StaticResource ShowWhen}}" />
+            </WrapPanel>
             <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
                 <TextBlock Style="{StaticResource Words}" FontWeight="SemiBold" Margin="0,0,0,6" Text="{Binding Notice}" />
                 <Button Content="{Binding WriteText}" Command="{Binding WriteCommand}" Click="OnWrite">
@@ -41,7 +45,9 @@
                         </Style>
                     </Button.Style>
                 </Button>
-                <StackPanel Visibility="{Binding IsWriting, Converter={StaticResource ShowWhen}}" PreviewKeyDown="OnFormKey">
+            </StackPanel>
+            <ScrollViewer DockPanel.Dock="Bottom" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,6,0,0" Visibility="{Binding IsWriting, Converter={StaticResource ShowWhen}}">
+                <StackPanel PreviewKeyDown="OnFormKey" Margin="0,0,4,0">
                     <TextBlock Text="Title" FontSize="12" Margin="0,0,0,4" />
                     <TextBox x:Name="DraftTitle" Text="{Binding DraftTitle, UpdateSourceTrigger=PropertyChanged}" MaxLength="256" AutomationProperties.Name="Issue title" />
                     <TextBlock Text="Description" FontSize="12" Margin="0,8,0,4" />
@@ -71,7 +77,7 @@
                         <Button Content="Close" ToolTip="Keeps the draft" Command="{Binding StopWritingCommand}" />
                     </StackPanel>
                 </StackPanel>
-            </StackPanel>
+            </ScrollViewer>
             <ItemsControl ItemsSource="{Binding Issues}" Focusable="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>

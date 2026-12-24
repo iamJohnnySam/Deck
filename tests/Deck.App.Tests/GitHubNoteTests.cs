@@ -316,6 +316,28 @@ public sealed class GitHubNoteTests : IDisposable
     }
 
     [Fact]
+    public void A_way_to_fix_the_problem_is_offered_next_to_it()
+    {
+        var note = Open();
+        Loaded(note);
+        Assert.Equal((false, false), (note.IsSignInOffered, note.IsChangeOffered));
+        note.DraftTitle = "x";
+        note.SendCommand.Execute(null);
+        Until(() => !note.IsSending);
+        Assert.Equal((true, false), (note.IsSignInOffered, note.IsChangeOffered));
+        note.DraftTitle = "y";
+        Assert.False(note.IsSignInOffered);
+        server.Answer = _ => Json("{}", HttpStatusCode.NotFound);
+        note.RefreshCommand.Execute(null);
+        Loaded(note);
+        Assert.Equal((true, true), (note.IsSignInOffered, note.IsChangeOffered));
+        server.Answer = _ => throw new HttpRequestException();
+        note.RefreshCommand.Execute(null);
+        Loaded(note);
+        Assert.Equal((false, false), (note.IsSignInOffered, note.IsChangeOffered));
+    }
+
+    [Fact]
     public void Another_pc_changing_the_repository_changes_the_issues()
     {
         var note = Open();

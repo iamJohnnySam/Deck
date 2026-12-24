@@ -2,7 +2,7 @@
 
 A Windows toolbar that waits at the edge of every monitor and slides out when you want it.
 
-> Early development. The toolbar, pins, themes, settings, added apps, sticky notes, auto clicker and mouse mover work. Notes connected to GitHub are still to come.
+> Early development. The toolbar, pins, themes, settings, added apps, sticky notes, GitHub issue notes, auto clicker and mouse mover work.
 
 ![Deck's appearance settings, showing the Web theme and the other colour themes](docs/images/settings.png)
 
@@ -12,6 +12,7 @@ A Windows toolbar that waits at the edge of every monitor and slides out when yo
 - **Stays out of the way.** Opening by mouse never takes keyboard focus. Pressing or dragging at the edge, such as on a scrollbar, does not open it, and neither does the mouse over a full-screen app.
 - **Pins** programs, files, folders and links. Add them with **+**, or turn on **Keep open** and drag them in.
 - **Sticky notes.** Plain notes, checklists and reminders that float on the desktop in seven colours. Search them in the panel, hide the ones you don't need, and get deleted ones back from the bin for 30 days.
+- **GitHub issues on your desktop.** Tie a note to a repository to see its open issues with their labels, and add a new one without leaving what you are doing. Click an issue to open it in your browser.
 - **Reminders** once or repeating, with snooze. Any you missed while the PC was off are waiting when Deck next starts.
 - **Auto clicker.** Any mouse button, once or twice, from every 10 ms, at the pointer or a fixed point, until you stop it or after a set number.
 - **Mouse mover.** Moves the pointer a little and back when the PC has not been used for a while. Choose the wait, movement, days and hours. It lets go as soon as you take the mouse.
@@ -55,6 +56,13 @@ dotnet test --solution Deck.slnx
 
 Checks that need a real screen are listed in [docs/manual-checks.md](docs/manual-checks.md).
 
+## Signing in to GitHub
+
+Public repositories can be read without signing in, but GitHub then allows only 60 requests an hour. To see private repositories or add issues, right-click **Sticky notes**, choose **Settings**, and pick one:
+
+- **GitHub CLI** uses the login of the [`gh`](https://cli.github.com) command, if you have it. Deck asks it for the token when needed and does not save it.
+- **Token** uses a [fine-grained token](https://github.com/settings/personal-access-tokens) that you paste. Give it only the repositories you want, with the **Issues** permission set to read and write.
+
 ## Where your files are
 
 | What | Where |
@@ -63,6 +71,8 @@ Checks that need a real screen are listed in [docs/manual-checks.md](docs/manual
 | Added apps | `%LOCALAPPDATA%\Deck\apps`, on this PC only |
 | Passwords and keys for apps | Windows Credential Manager, on this PC only |
 | Pins, shortcuts, side and monitor choices | `%LOCALAPPDATA%\Deck\machine.json`, on this PC only |
+| Your GitHub token | Windows Credential Manager, on this PC only. Deck sends it to `api.github.com` and nowhere else |
+| The last issues seen in each repository, for when you are offline | `%LOCALAPPDATA%\Deck\github`, on this PC only |
 | Where each note sits on screen | `%LOCALAPPDATA%\Deck\notes-layout.json`, on this PC only |
 | Logs | `%LOCALAPPDATA%\Deck\logs` |
 

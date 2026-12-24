@@ -104,7 +104,7 @@
         <Grid>
             <RichTextBox x:Name="Words" Template="{StaticResource PlainText}" Margin="8,2,8,6" Padding="0" AcceptsTab="False" VerticalScrollBarVisibility="Auto"
                          Foreground="{DynamicResource NoteInk}" CaretBrush="{DynamicResource NoteInk}" ContextMenu="{StaticResource NoteMenu}" AutomationProperties.Name="Text" />
-            <n:GitHubNoteView x:Name="Issues" DataContext="{Binding GitHub}" Visibility="Collapsed" />
+            <n:GitHubNoteView x:Name="Issues" SignInAsked="OnSettings" DataContext="{Binding GitHub}" Visibility="Collapsed" />
             <ScrollViewer x:Name="Checks" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding IsChecklist, Converter={StaticResource ShowWhen}}" Margin="6,2,4,6">
                 <StackPanel>
                     <ItemsControl x:Name="Lines" ItemsSource="{Binding Items}" Focusable="False">

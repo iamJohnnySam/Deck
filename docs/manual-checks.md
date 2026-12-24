@@ -25,6 +25,9 @@ Checks that need a real screen, mouse or sign-in. Run them against a Release bui
 | Dragging, resizing and colouring a note, and dragging checklist lines | Not yet checked |
 | Notes return to the right place at 100% and 150% scaling and after unplugging a monitor | Not yet checked |
 | A reminder's card and notification appear while typing elsewhere, without taking focus, and wait during full screen | Not yet checked |
+| Adding a real issue with a pasted token, and with the GitHub CLI login | Not yet checked |
+| Clicking an issue opens it in the browser | Not yet checked |
+| A GitHub note lists a public repository, and explains a missing one and a missing sign-in | Passed 2026-12-24 |
 | Notes survive signing out and restarting Windows | Not yet checked |
 | Notes, panel and reminder card draw correctly, light and dark | Passed 2026-12-24 |
 | Edits survive Deck being ended by force after 2 seconds | Passed 2026-12-24 |
