@@ -100,6 +100,20 @@
     <DataTemplate x:Key="Editor.Shortcut">
         <s:ShortcutBox Shortcut="{Binding Text}" IsOptional="True" Width="180" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Label}" />
     </DataTemplate>
+    <DataTemplate x:Key="Editor.Secret">
+        <StackPanel>
+            <PasswordBox s:SecretEntry.IsEnabled="True" AutomationProperties.Name="{Binding Label}" />
+            <DockPanel x:Name="Saved" Margin="0,6,0,0" Visibility="Collapsed">
+                <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Delete" Command="{Binding ForgetSecretCommand}" />
+                <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Saved. Type a new one to replace it." />
+            </DockPanel>
+        </StackPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsSaved}" Value="True">
+                <Setter TargetName="Saved" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
     <DataTemplate x:Key="Editor.File">
         <DockPanel>
             <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Browse..." Command="{x:Static s:Browse.File}" CommandParameter="{Binding}" />

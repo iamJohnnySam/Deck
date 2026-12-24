@@ -9,13 +9,16 @@ using Deck.Core.Settings;
 namespace Deck.App.Toolbar;
 
 /// <summary>One icon on the strip.</summary>
-public sealed partial class StripItem(string id, string name, string? glyph, PinnedItem? pin, IReadOnlyList<MenuEntry> menu) : ObservableObject
+public sealed partial class StripItem(string id, string name, string? glyph, PinnedItem? pin, IReadOnlyList<MenuEntry> menu, string? picture = null) : ObservableObject
 {
     public string Id { get; } = id;
     public string Name { get; } = name;
 
     /// <summary>A character from the Windows icon font, or null to show the pin's own icon.</summary>
     public string? Glyph { get; } = glyph;
+
+    /// <summary>An added app's own picture file.</summary>
+    public string? Picture { get; } = picture;
 
     public PinnedItem? Pin { get; } = pin;
     public IReadOnlyList<MenuEntry> Menu { get; } = menu;
@@ -38,7 +41,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     private readonly LiveSettings<MachineSettings> machine;
     private readonly IItemLauncher launcher;
     private readonly IWindowService windows;
-    private readonly Dictionary<string, object> panels = [];
+    private readonly Dictionary<string, (IDeckApp App, object View)> panels = [];
     private string? selectedApp;
 
     public ToolbarViewModel(
@@ -50,6 +53,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
     {
         (this.catalog, this.appSettings, this.machine, this.launcher, this.windows) = (catalog, appSettings, machine, launcher, windows);
         machine.Changed += Refresh;
+        catalog.Changed += Refresh;
         Refresh();
     }
 
@@ -91,9 +95,15 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
         try
         {
+            if (app is ILaunchedApp program)
+            {
+                Start(program, app, null);
+                return;
+            }
+
             if (!panels.TryGetValue(id, out var panel))
-                panels[id] = panel = app.CreatePanel(appSettings.For(app.Descriptor));
-            (Panel, PanelTitle, selectedApp) = (panel, app.Descriptor.Name, id);
+                panels[id] = panel = (app, app.CreatePanel(appSettings.For(app.Descriptor)));
+            (Panel, PanelTitle, selectedApp) = (panel.View, app.Descriptor.Name, id);
             MarkSelected();
         }
         catch (Exception e)
@@ -114,8 +124,9 @@ public sealed partial class ToolbarViewModel : ObservableObject
             case MenuCommand.Action: InvokeAction(item.Id, entry.ActionId!); break;
             case MenuCommand.Settings when item.Pin is not null: windows.OpenPinSettings(item.Id); break;
             case MenuCommand.Settings: windows.OpenAppSettings(item.Id); break;
-            case MenuCommand.Hide: CloseIfSelected(item.Id); catalog.SetHidden(item.Id, true); break;
-            case MenuCommand.TurnOff: CloseIfSelected(item.Id); catalog.SetEnabled(item.Id, false); break;
+            case MenuCommand.Hide: catalog.SetHidden(item.Id, true); break;
+            case MenuCommand.TurnOff: catalog.SetEnabled(item.Id, false); break;
+            case MenuCommand.Remove: windows.RemoveApp(item.Id); break;
             case MenuCommand.OpenLocation: UsePin(item.Id, launcher.OpenLocation); break;
             case MenuCommand.Unpin: machine.Update(m => m with { Pins = [.. m.Pins.Where(p => p.Id != item.Id)] }); break;
         }
@@ -191,16 +202,31 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     private void InvokeAction(string appId, string actionId)
     {
-        if (catalog.All.FirstOrDefault(a => a.Descriptor.Id == appId) is not { } app)
+        if (catalog.Visible.FirstOrDefault(a => a.Descriptor.Id == appId) is not { } app)
             return;
+
+        // A panel app does its work in its page, so the page must be there first.
+        if (app.Descriptor.Kind == AppKind.Panel)
+            ShowApp(appId);
         try
         {
-            app.Invoke(actionId);
+            if (app is ILaunchedApp program)
+                Start(program, app, actionId);
+            else
+                app.Invoke(actionId);
         }
         catch (Exception e)
         {
             Message = $"{app.Descriptor.Name} could not do that: {e.Message}";
         }
+    }
+
+    private void Start(ILaunchedApp program, IDeckApp app, string? actionId)
+    {
+        ClosePanel();
+        Message = program.Launch(appSettings.For(app.Descriptor), actionId);
+        if (Message is null)
+            CloseRequested?.Invoke();
     }
 
     private void UsePin(string id, Func<PinnedItem, string?> use)
@@ -222,11 +248,16 @@ public sealed partial class ToolbarViewModel : ObservableObject
             CloseRequested?.Invoke();
     }
 
-    private void CloseIfSelected(string id)
+    /// <summary>Closes the views of apps that were hidden, turned off, updated or removed.</summary>
+    private void DropOldPanels(IReadOnlyList<IDeckApp> visible)
     {
-        if (selectedApp == id)
-            ClosePanel();
-        panels.Remove(id);
+        foreach (var (id, (app, view)) in panels.Where(p => !visible.Contains(p.Value.App)).ToList())
+        {
+            if (selectedApp == id)
+                ClosePanel();
+            panels.Remove(id);
+            (view as IDisposable)?.Dispose();
+        }
     }
 
     private void MarkSelected()
@@ -237,12 +268,15 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     private void Refresh()
     {
-        Replace(Apps, catalog.Visible.Select(a => new StripItem(
+        var visible = catalog.Visible;
+        DropOldPanels(visible);
+        Replace(Apps, visible.Select(a => new StripItem(
             a.Descriptor.Id,
             a.Descriptor.Name,
-            catalog.StateOf(a.Descriptor.Id).Icon ?? a.Descriptor.Icon,
+            catalog.StateOf(a.Descriptor.Id).Icon ?? (a.Descriptor.IconFile is null ? a.Descriptor.Icon : null),
             null,
-            AppMenu.For(a.Descriptor))));
+            AppMenu.For(a.Descriptor),
+            catalog.StateOf(a.Descriptor.Id).Icon is null ? a.Descriptor.IconFile : null)));
         Replace(Pins, machine.Current.Pins.Select(p => new StripItem(
             p.Id, p.Name, p.Icon ?? (p.Kind == PinKind.Link ? "\uE71B" : null), p, AppMenu.For(p))));
         MarkSelected();
@@ -271,6 +305,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
         while (items.Count > index)
             items.RemoveAt(items.Count - 1);
 
-        static bool Same(StripItem a, StripItem b) => (a.Id, a.Name, a.Glyph, a.Pin) == (b.Id, b.Name, b.Glyph, b.Pin);
+        static bool Same(StripItem a, StripItem b) => (a.Id, a.Name, a.Glyph, a.Pin, a.Picture) == (b.Id, b.Name, b.Glyph, b.Pin, b.Picture)
+            && a.Menu.SequenceEqual(b.Menu);
     }
 }

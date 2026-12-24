@@ -1,0 +1,55 @@
+<s:DeckWindow x:Class="Deck.App.Settings.AppReviewWindow"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:s="clr-namespace:Deck.App.Settings"
+              Title="{Binding Title}" Width="480" SizeToContent="Height" MaxHeight="720" ResizeMode="NoResize">
+    <Window.Resources>
+        <ResourceDictionary Source="SettingsStyles.xaml" />
+    </Window.Resources>
+    <DockPanel Margin="28,20,28,24">
+        <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock Style="{StaticResource Error}" Margin="0,16,0,0" Text="{Binding Error, TargetNullValue=''}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Content="Cancel" IsCancel="True" MinWidth="88" Margin="0,0,8,0" Command="{Binding CancelCommand}" />
+                <Button Content="{Binding ConfirmLabel}" MinWidth="88" Style="{DynamicResource AccentButtonStyle}" Command="{Binding ConfirmCommand}" />
+            </StackPanel>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Title}" TextWrapping="Wrap" Text="{Binding Title}" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="{Binding About, TargetNullValue=''}" />
+                <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,16,0,0" Text="{Binding Text, TargetNullValue=''}" />
+                <ItemsControl ItemsSource="{Binding Asks}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentInk}" Margin="0,2,10,0" />
+                                <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Text="{Binding}" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Style="{StaticResource Error}" Margin="0,16,0,0" Text="{Binding Warning, TargetNullValue=''}" />
+                <ItemsControl ItemsSource="{Binding Problems}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Style="{StaticResource Error}" Margin="0,0,0,8" Text="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <CheckBox Margin="0,12,0,0" IsChecked="{Binding OptionChosen}">
+                    <CheckBox.Style>
+                        <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Option}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </CheckBox.Style>
+                    <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Text="{Binding Option}" />
+                </CheckBox>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</s:DeckWindow>

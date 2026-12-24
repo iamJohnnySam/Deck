@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -26,7 +27,7 @@ public sealed partial class SettingEditorViewModel(SettingDefinition definition,
     public string Label => definition.Label;
     public string Key => definition.Key;
     public IReadOnlyList<string> Choices => definition.Choices ?? [];
-    public string? Hint => definition.Local ? "Kept on this PC only." : null;
+    public string? Hint => Type == SettingType.Secret ? "Kept in Windows Credential Manager, on this PC only." : definition.Local ? "Kept on this PC only." : null;
 
     [ObservableProperty]
     public partial string? Error { get; private set; }
@@ -37,16 +38,42 @@ public sealed partial class SettingEditorViewModel(SettingDefinition definition,
         get => rejectedText ?? (Type switch
         {
             SettingType.Number => settings.Get<double>(Key).ToString(CultureInfo.CurrentCulture),
-            SettingType.Toggle => "",
+            SettingType.Toggle or SettingType.Secret => "",
             _ => settings.Get<string>(Key),
         });
         set
         {
+            if (Type == SettingType.Secret)
+            {
+                SetSecret(value);
+                return;
+            }
+
             var json = Type == SettingType.Number && double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var number) && double.IsFinite(number)
                 ? SettingDefinition.Json(number)
                 : SettingDefinition.Json(value);
             Set(json, value);
             OnPropertyChanged();
+        }
+    }
+
+    /// <summary>True when a secret is stored. The secret itself is never shown.</summary>
+    public bool IsSaved => Type == SettingType.Secret && settings.GetSecret(Key) is not null;
+
+    [RelayCommand]
+    private void ForgetSecret() => SetSecret("");
+
+    private void SetSecret(string value)
+    {
+        // A refused secret is not kept on screen, unlike other text.
+        try
+        {
+            if (!settings.TrySetSecret(Key, value, out var error))
+                Error = error;
+        }
+        catch (Win32Exception e)
+        {
+            Error = $"Windows could not save this: {e.Message}";
         }
     }
 
@@ -94,6 +121,10 @@ public sealed partial class AppSettingsViewModel : ObservableObject, IDisposable
     public string Title => $"{app.Name} settings";
     public string Name => app.Name;
     public string DefaultIcon => app.Icon;
+    public string? About => app.About;
+
+    /// <summary>What the user agreed to when the app was added.</summary>
+    public string? Agreed => app.Kind == AppKind.BuiltIn ? null : app.Asks.Count == 0 ? "Nothing" : string.Join(Environment.NewLine, AppAsk.Describe(app));
     public IReadOnlyList<SettingEditorViewModel> Editors { get; }
 
     public string? Notice => settings.DamagedCopyPath is { } copy

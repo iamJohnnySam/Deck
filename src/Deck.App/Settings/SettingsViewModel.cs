@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Deck.App.Apps;
 using Deck.App.Platform;
 using Deck.Core.Apps;
 using Deck.Core.Edge;
@@ -34,8 +35,15 @@ public sealed partial class AppRow(AppDescriptor app, AppCatalog catalog, IWindo
 
     public bool IsOn
     {
-        get => catalog.StateOf(Id).Enabled;
-        set { catalog.SetEnabled(Id, value); OnPropertyChanged(); }
+        get => catalog.IsOn(Id);
+        set
+        {
+            if (value && NeedsApproval)
+                windows.ApproveApp(Id);
+            else
+                catalog.SetEnabled(Id, value);
+            OnPropertyChanged();
+        }
     }
 
     public bool IsShown
@@ -43,6 +51,15 @@ public sealed partial class AppRow(AppDescriptor app, AppCatalog catalog, IWindo
         get => !catalog.StateOf(Id).Hidden;
         set { catalog.SetHidden(Id, !value); OnPropertyChanged(); }
     }
+
+    public bool IsAdded => app.Kind != AppKind.BuiltIn;
+    public bool NeedsApproval => catalog.NeedsApproval(Id);
+    public string? About => app.About;
+
+    public void Refresh() => OnPropertyChanged(string.Empty);
+
+    [RelayCommand]
+    private void Remove() => windows.RemoveApp(Id);
 
     [RelayCommand]
     private void OpenSettings() => windows.OpenAppSettings(Id);
@@ -68,6 +85,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly ShortcutManager shortcuts;
     private readonly IWindowService windows;
     private readonly string? workingCopy;
+    private readonly AppCatalog catalog;
+    private readonly AppManager? manager;
+    private IReadOnlyList<IDeckApp> listedApps = [];
 
     public SettingsViewModel(
         LiveSettings<MachineSettings> machine,
@@ -76,11 +96,15 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ShortcutManager shortcuts,
         IWindowService windows,
         IReadOnlyList<MonitorInfo> monitors,
-        string? workingCopy = null)
+        string? workingCopy = null,
+        AppManager? manager = null)
     {
         (this.machine, this.appearance, this.shortcuts, this.windows, this.workingCopy) = (machine, appearance, shortcuts, windows, workingCopy);
         Monitors = [.. monitors.Select((m, i) => new MonitorRow(m, i + 1, machine))];
-        Apps = [.. catalog.All.Select(a => new AppRow(a.Descriptor, catalog, windows))];
+        this.catalog = catalog;
+        this.manager = manager;
+        ListApps();
+        catalog.Changed += ListApps;
         machine.Changed += RefreshAll;
         appearance.Changed += RefreshAll;
     }
@@ -91,8 +115,17 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ThemeChoice> Themes { get; } = Enum.GetValues<ThemeChoice>();
     public IReadOnlyList<Side> Sides { get; } = Enum.GetValues<Side>();
     public IReadOnlyList<MonitorRow> Monitors { get; }
-    public IReadOnlyList<AppRow> Apps { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasApps))]
+    public partial IReadOnlyList<AppRow> Apps { get; private set; } = [];
+
     public bool HasApps => Apps.Count > 0;
+
+    public string? UnreadableApps => manager?.Unreadable is { Count: > 0 } names
+        ? $"These added apps are damaged: {string.Join(", ", names)}. Add them again to repair them."
+        : null;
+
+    public void AddApp(string path) => windows.AddApp(path);
     public IReadOnlyList<PinRow> Pins => [.. machine.Current.Pins.Select(p => new PinRow(p, machine, windows))];
     public bool HasPins => machine.Current.Pins.Count > 0;
 
@@ -230,12 +263,28 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        catalog.Changed -= ListApps;
         machine.Changed -= RefreshAll;
         appearance.Changed -= RefreshAll;
     }
 
     [RelayCommand]
     private void ChooseAccent(string colour) => Accent = colour;
+
+    /// <summary>Builds new rows only when the apps differ, so using a check box does not lose keyboard focus.</summary>
+    private void ListApps()
+    {
+        if (listedApps.SequenceEqual(catalog.All))
+        {
+            foreach (var row in Apps)
+                row.Refresh();
+            return;
+        }
+
+        listedApps = catalog.All;
+        OnPropertyChanged(nameof(UnreadableApps));
+        Apps = [.. listedApps.Select(a => new AppRow(a.Descriptor, catalog, windows))];
+    }
 
     private void RefreshAll() => OnPropertyChanged(string.Empty);
 

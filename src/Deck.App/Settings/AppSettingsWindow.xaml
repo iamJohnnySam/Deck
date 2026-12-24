@@ -10,6 +10,19 @@
         <StackPanel Margin="28,20">
             <TextBlock Style="{StaticResource Title}" Text="{Binding Title}" Margin="0,0,0,8" />
             <TextBlock Style="{StaticResource Error}" Text="{Binding Notice, TargetNullValue=''}" />
+            <TextBlock Style="{StaticResource Hint}" Text="{Binding About, TargetNullValue=''}" />
+            <HeaderedContentControl Header="May">
+                <HeaderedContentControl.Style>
+                    <Style TargetType="HeaderedContentControl" BasedOn="{StaticResource Row}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Agreed}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </HeaderedContentControl.Style>
+                <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Text="{Binding Agreed}" />
+            </HeaderedContentControl>
             <HeaderedContentControl Style="{StaticResource Row}" Header="Icon">
                 <StackPanel>
                     <ListBox Style="{StaticResource IconList}" SelectedItem="{Binding Icon}" />

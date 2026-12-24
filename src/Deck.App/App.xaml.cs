@@ -37,6 +37,20 @@ public sealed partial class App : Application
 
     private void Start(StartupEventArgs e)
     {
+        // A window app asking for one of its secrets. Nothing else of Deck starts.
+        var secretArgument = Array.IndexOf(e.Args, SecretCommand.Argument);
+        if (secretArgument >= 0)
+        {
+            using var output = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false));
+            Shutdown(SecretCommand.Run(
+                e.Args.ElementAtOrDefault(secretArgument + 1),
+                Environment.GetEnvironmentVariable("DECK_APP_ID"),
+                Environment.GetEnvironmentVariable(SecretCommand.PrefixVariable),
+                prefix => new CredentialStore(prefix),
+                output));
+            return;
+        }
+
         // A separate data folder keeps a test copy apart from the real one, and out of Windows startup.
         var folderArgument = Array.IndexOf(e.Args, "--data-folder");
         var isTestCopy = folderArgument >= 0 && folderArgument + 1 < e.Args.Length;
@@ -66,7 +80,9 @@ public sealed partial class App : Application
         var folderSync = new SaveFolderSync(paths.Data, paths.Baseline, clock);
         dataStore.Damaged += folderSync.Forget;
         var appearance = new LiveSettings<AppearanceSettings>(dataStore, "appearance.json");
-        var appSettings = new AppSettingsRegistry(dataStore, new JsonFileStore(paths.AppsLocal, clock));
+        var secretPrefix = isTestCopy ? "Deck test copy" : "Deck";
+        var appSettings = new AppSettingsRegistry(dataStore, new JsonFileStore(paths.AppsLocal, clock),
+            new CredentialStore(secretPrefix));
 
         sync = new SyncRunner(folderSync, machine, log);
         dataStore.Saved += _ => sync.RequestSoon();
@@ -85,10 +101,12 @@ public sealed partial class App : Application
         disposables.Push(hotkeys);
 
         var catalog = new AppCatalog(e.Args.Contains("--sample-app") ? [new SampleApp()] : [], machine);
+        var launcher = new ItemLauncher();
         ShortcutManager? shortcuts = null;
         WindowService? windows = null;
+        AppManager? manager = null;
         windows = new WindowService(CreateWindow);
-        var viewModel = new ToolbarViewModel(catalog, appSettings, machine, new ItemLauncher(), windows);
+        var viewModel = new ToolbarViewModel(catalog, appSettings, machine, launcher, windows);
         var window = new ToolbarWindow(viewModel, appearance);
         var controller = new ToolbarController(monitors, new PointerService(), new FullScreenDetector(), window, machine);
 
@@ -118,6 +136,22 @@ public sealed partial class App : Application
         shortcuts = new ShortcutManager(hotkeys, machine, catalog, Toggle, OpenApp);
         var tray = new TrayIcon(Open, windows.OpenSettings, paused => controller.TriggerPaused = paused, Shutdown);
         disposables.Push(tray);
+        var panels = new PanelServices(new PanelBrowser(Path.Combine(paths.Root, "webview")), dataStore, theme, launcher, tray.Tell, clock, log);
+        var library = new AppLibrary(Path.Combine(paths.Root, "apps"));
+        var programs = new WindowServices(paths.Data, paths.AppsLive, secretPrefix, () => (theme.IsDark ? "dark" : "light", appearance.Current.Accent));
+        manager = new AppManager(library, catalog, appSettings, folderSync, paths, Create);
+        manager.LoadInstalled();
+        var known = catalog.All;
+        catalog.Changed += () =>
+        {
+            foreach (var gone in known.Except(catalog.All))
+                windows.CloseFor(gone.Descriptor.Id);
+            known = catalog.All;
+            sync.RequestSoon();
+        };
+
+        IDeckApp Create(InstalledApp added) => added.Manifest.Kind == AppKind.Window ? new WindowApp(added, programs) : new PanelApp(added, panels);
+
         instance.OnSignal(() => Dispatcher.BeginInvoke(Open));
 
         if (shortcuts.RegisterAll() is { Count: > 0 } unavailable)
@@ -182,8 +216,17 @@ public sealed partial class App : Application
             {
                 ["app", var id] => AppWindow(catalog.All.First(a => a.Descriptor.Id == id).Descriptor),
                 ["pin", var id] => new PinSettingsWindow(new(id, machine)),
+                ["add", var path] => new AppReviewWindow(AppReviewViewModel.ForAdding(manager!, path)),
+                ["approve", var id] => new AppReviewWindow(AppReviewViewModel.ForApproval(manager!, id)),
+                ["remove", var id] => new AppReviewWindow(AppReviewViewModel.ForRemoval(manager!, id)),
                 _ => MainWindow(),
             };
+            if (created is AppReviewWindow && Windows.OfType<SettingsWindow>().FirstOrDefault(w => w.IsVisible) is { } behind)
+            {
+                created.Owner = behind;
+                created.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            }
+
             void Match() => created.MatchTitleBar(theme.IsDark);
             Match();
             theme.Applied += Match;
@@ -195,7 +238,7 @@ public sealed partial class App : Application
 
         SettingsWindow MainWindow()
         {
-            var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root);
+            var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root, manager);
             if (sync.Last is { } last)
                 settings.ShowSync(last);
             sync.Finished += settings.ShowSync;

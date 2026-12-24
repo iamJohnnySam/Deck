@@ -40,4 +40,9 @@ public interface IWindowService
     void OpenSettings();
     void OpenAppSettings(string appId);
     void OpenPinSettings(string pinId);
+
+    /// <summary>Shows what an app from a folder or zip would do, before anything is installed.</summary>
+    void AddApp(string path);
+    void ApproveApp(string appId);
+    void RemoveApp(string appId);
 }

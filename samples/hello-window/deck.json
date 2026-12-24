@@ -1,0 +1,17 @@
+{
+  "manifestVersion": 1,
+  "id": "deck.sample.hello",
+  "name": "Hello window",
+  "version": "1.0.0",
+  "author": "Deck samples",
+  "icon": "icon.png",
+  "type": "window",
+  "entry": "run.cmd",
+  "actions": [
+    { "id": "wave", "label": "Wave" }
+  ],
+  "settings": [
+    { "key": "who", "label": "Say hello to", "type": "text", "default": "you" },
+    { "key": "password", "label": "A secret", "type": "secret" }
+  ]
+}

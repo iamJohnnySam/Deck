@@ -1,0 +1,19 @@
+{
+  "manifestVersion": 1,
+  "id": "deck.sample.timer",
+  "name": "Timer",
+  "version": "1.0.0",
+  "author": "Deck samples",
+  "icon": "icon.png",
+  "type": "panel",
+  "entry": "index.html",
+  "permissions": ["storage", "notifications"],
+  "actions": [
+    { "id": "start", "label": "Start" },
+    { "id": "reset", "label": "Reset" }
+  ],
+  "settings": [
+    { "key": "minutes", "label": "Length (minutes)", "type": "number", "default": 25, "min": 1, "max": 600 },
+    { "key": "sound", "label": "Play a sound", "type": "toggle", "default": true }
+  ]
+}

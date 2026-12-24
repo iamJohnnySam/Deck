@@ -20,6 +20,7 @@ public sealed class SampleApp : IDeckApp
             new("keys", "Keys", SettingType.Shortcut, SettingDefinition.Json("")),
             new("file", "File", SettingType.File, SettingDefinition.Json(""), Local: true),
             new("folder", "Folder", SettingType.Folder, SettingDefinition.Json(""), Local: true),
+            new("token", "Token", SettingType.Secret, SettingDefinition.Json(""), Local: true),
         ]);
 
     public object CreatePanel(AppSettings settings)

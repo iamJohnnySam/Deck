@@ -15,6 +15,10 @@ Checks that need a real screen, mouse or sign-in. Run them against a Release bui
 | Save folder unavailable at start, then available | Not yet checked |
 | Starts after signing in to Windows | Not yet checked |
 | Strip, menus and settings can be used by keyboard alone | Not yet checked |
+| Actions from an added app's right-click menu | Not yet checked |
+| Typing, Tab and a screen reader inside a panel app | Not yet checked |
+| Add, update and remove both samples from Settings | Passed 2026-12-24 |
+| A panel app cannot reach anything it did not ask for | Passed 2026-12-24 with a test app that tries |
 | Every theme draws correctly on the bar | Passed 2026-12-24 |
 | Settings pages, app settings and the pin panel draw correctly, light and dark | Passed 2026-12-24 |
 | Settings, pin settings and app settings open from their buttons | Passed 2026-12-24 |

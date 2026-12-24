@@ -8,11 +8,11 @@ using Deck.Core.Tests;
 
 namespace Deck.App.Tests;
 
-public sealed class FakeApp(string id, Func<object>? panel = null) : IDeckApp
+public sealed class FakeApp(string id, Func<object>? panel = null, AppKind kind = AppKind.BuiltIn, string? icon = null) : IDeckApp
 {
     public List<string> Invoked { get; } = [];
-    public AppDescriptor Descriptor { get; } = new(id, id.ToUpperInvariant(), AppKind.BuiltIn, "\uE700", [new("go", "Go")],
-        [new("size", "Size", SettingType.Number, SettingDefinition.Json(5), 1, 10)]);
+    public AppDescriptor Descriptor { get; } = new(id, id.ToUpperInvariant(), kind, "\uE700", [new("go", "Go")],
+        [new("size", "Size", SettingType.Number, SettingDefinition.Json(5), 1, 10), new("token", "Token", SettingType.Secret, SettingDefinition.Json(""), Local: true)]) { IconFile = icon };
     public object CreatePanel(AppSettings settings) => panel?.Invoke() ?? $"panel of {id}";
     public void Invoke(string actionId) => Invoked.Add(actionId);
 }
@@ -23,6 +23,9 @@ public sealed class FakeWindows : IWindowService
     public void OpenSettings() => Opened.Add("settings");
     public void OpenAppSettings(string appId) => Opened.Add($"app:{appId}");
     public void OpenPinSettings(string pinId) => Opened.Add($"pin:{pinId}");
+    public void AddApp(string path) => Opened.Add($"add:{path}");
+    public void ApproveApp(string appId) => Opened.Add($"approve:{appId}");
+    public void RemoveApp(string appId) => Opened.Add($"remove:{appId}");
 }
 
 public sealed class ToolbarViewModelTests : IDisposable
@@ -49,6 +52,99 @@ public sealed class ToolbarViewModelTests : IDisposable
     }
 
     public void Dispose() => folder.Dispose();
+
+    private sealed class ClosablePanel : IDisposable
+    {
+        public bool Closed { get; private set; }
+        public void Dispose() => Closed = true;
+    }
+
+    [Fact]
+    public void Toolbar_follows_apps_as_they_are_added_updated_and_removed()
+    {
+        var (first, second) = (new ClosablePanel(), new ClosablePanel());
+        catalog.Put(new FakeApp("extra", () => first, AppKind.Panel));
+        Assert.DoesNotContain(vm.Apps, a => a.Id == "extra");
+        catalog.Approve("extra");
+        Assert.Contains(vm.Apps, a => a.Id == "extra");
+
+        vm.ActivateApp("extra");
+        catalog.Put(new FakeApp("extra", () => second, AppKind.Panel));
+        Assert.True(first.Closed);
+        Assert.Null(vm.Panel);
+        vm.ActivateApp("extra");
+        Assert.Same(second, vm.Panel);
+
+        catalog.Remove("extra");
+        Assert.True(second.Closed);
+        Assert.Null(vm.Panel);
+        Assert.DoesNotContain(vm.Apps, a => a.Id == "extra");
+    }
+
+    [Fact]
+    public void Panel_app_opens_before_it_gets_an_action()
+    {
+        var app = new FakeApp("extra", kind: AppKind.Panel);
+        catalog.Put(app);
+        catalog.Approve("extra");
+        var item = vm.Apps.Single(a => a.Id == "extra");
+        vm.RunMenu(item, item.Menu.Single(m => m.Command == MenuCommand.Action));
+        Assert.Equal("panel of extra", vm.Panel);
+        Assert.Equal(["go"], app.Invoked);
+    }
+
+    [Fact]
+    public void Own_picture_shows_until_another_icon_is_chosen()
+    {
+        catalog.Put(new FakeApp("extra", kind: AppKind.Panel, icon: "C:/x/icon.png"));
+        catalog.Approve("extra");
+        StripItem Item() => vm.Apps.Single(a => a.Id == "extra");
+        Assert.Equal(("C:/x/icon.png", null), (Item().Picture, Item().Glyph));
+        catalog.Update("extra", s => s with { Icon = "\uE8A5" });
+        Assert.Equal((null, "\uE8A5"), (Item().Picture, Item().Glyph));
+    }
+
+    private sealed class FakeWindowApp(string? problem) : IDeckApp, ILaunchedApp
+    {
+        public List<string?> Launches { get; } = [];
+        public AppDescriptor Descriptor { get; } = new("win", "Win", AppKind.Window, "", [new("go", "Go")], []);
+        public object CreatePanel(AppSettings settings) => throw new NotSupportedException();
+        public void Invoke(string actionId) => throw new NotSupportedException();
+
+        public string? Launch(AppSettings settings, string? actionId)
+        {
+            Launches.Add(actionId);
+            return problem;
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("It would not start.")]
+    public void Window_app_is_started_without_a_panel(string? problem)
+    {
+        var app = new FakeWindowApp(problem);
+        catalog.Put(app);
+        catalog.Approve("win");
+        vm.ActivateApp("win");
+        var item = vm.Apps.Single(a => a.Id == "win");
+        vm.RunMenu(item, item.Menu.Single(m => m.Command == MenuCommand.Action));
+        Assert.Equal([null, "go"], app.Launches);
+        Assert.Null(vm.Panel);
+        Assert.Equal(problem, vm.Message);
+        Assert.Equal(problem is null ? 2 : 0, closeRequests);
+    }
+
+    [Fact]
+    public void Removing_from_the_menu_asks_first()
+    {
+        catalog.Put(new FakeApp("extra", kind: AppKind.Panel));
+        catalog.Approve("extra");
+        var item = vm.Apps.Single(a => a.Id == "extra");
+        vm.RunMenu(item, item.Menu.Single(m => m.Command == MenuCommand.Remove));
+        Assert.Equal(["remove:extra"], windows.Opened);
+        Assert.Contains(vm.Apps, a => a.Id == "extra");
+    }
 
     [Fact]
     public void Item_picked_in_a_file_window_is_pinned_at_once()

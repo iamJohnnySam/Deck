@@ -55,6 +55,7 @@
                                     <DataTrigger Binding="{Binding Glyph}" Value="{x:Null}">
                                         <Setter Property="Visibility" Value="Visible" />
                                         <Setter Property="Target" Value="{Binding Pin.Target}" />
+                                        <Setter Property="Picture" Value="{Binding Picture}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
