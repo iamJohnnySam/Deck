@@ -12,7 +12,7 @@ public sealed record SyncReport(SyncState State, IReadOnlyList<string> UpdatedLo
 /// Keeps the local working copy and the save folder the same. A missing file is never read as a deletion:
 /// only <see cref="Delete"/> removes files, by leaving a dated marker for other PCs.
 /// </summary>
-public sealed class SaveFolderSync(string localRoot, string baselineFile, TimeProvider clock)
+public sealed class SaveFolderSync(string localRoot, string baselineFile, TimeProvider clock, JsonFileStore? localStore = null)
 {
     private const string ConflictMarker = ".conflict-";
     private const string DeletedFolder = ".deck/deleted";
@@ -23,6 +23,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
 
     private readonly SemaphoreSlim oneAtATime = new(1, 1);
     private readonly Lock stateGate = new();
+    private readonly Lock localGate = localStore?.Gate ?? new();
     private State? state;
 
     private sealed record State
@@ -30,6 +31,9 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         public string Folder { get; set; } = "";
         public Dictionary<string, string> Hashes { get; init; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, DateTime> Deletions { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Conflict copies that nobody has dealt with yet.</summary>
+        public List<string> Conflicts { get; init => field = value ?? []; } = [];
     }
 
     private sealed record Deletion(DateTime DeletedAt);
@@ -66,7 +70,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
             var current = LoadState();
             current.Deletions[file] = clock.GetUtcNow().UtcDateTime;
             SaveState(current);
-            File.Delete(Path.Combine(localRoot, file));
+            DeleteIfThere(Path.Combine(localRoot, file));
         }
     }
 
@@ -77,6 +81,26 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         {
             var current = LoadState();
             if (current.Hashes.Remove(Normalise(relativePath)))
+                SaveState(current);
+        }
+    }
+
+    /// <summary>Conflict copies that nobody has dealt with yet, kept across restarts.</summary>
+    internal IReadOnlyList<string> PendingConflicts
+    {
+        get
+        {
+            lock (stateGate)
+                return [.. LoadState().Conflicts];
+        }
+    }
+
+    internal void ConflictDone(string copy)
+    {
+        lock (stateGate)
+        {
+            var current = LoadState();
+            if (current.Conflicts.Remove(copy))
                 SaveState(current);
         }
     }
@@ -161,11 +185,11 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
 
         if (PendingDeletion(file) is { } deletedHere)
         {
-            var changedElsewhere = shared is not null && shared.Hash != baseline && shared.Modified > deletedHere;
+            var changedElsewhere = shared is not null && shared.Hash != baseline && (baseline is not null || shared.Modified > deletedHere);
             if (local is null && !changedElsewhere)
             {
                 AtomicFile.Write(markerPath, JsonSerializer.SerializeToUtf8Bytes(new Deletion(deletedHere), JsonFileStore.Options));
-                File.Delete(sharedPath);
+                DeleteIfThere(sharedPath);
                 SetHash(file, null);
                 ClearDeletion(file);
                 return;
@@ -178,21 +202,28 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         {
             var deletedAt = JsonSerializer.Deserialize<Deletion>(marker.Content, JsonFileStore.Options)?.DeletedAt ?? default;
             var sharedIsNewer = shared?.Modified > deletedAt;
-            var localIsNewer = local?.Modified > deletedAt && local.Hash != baseline;
+            // A change that the deleting PC never saw is kept, whenever it was made.
+            var localIsNewer = local is not null && local.Hash != baseline && (baseline is not null || local.Modified > deletedAt);
             if (!sharedIsNewer && !localIsNewer)
             {
-                File.Delete(sharedPath);
-                if (local is not null)
+                DeleteIfThere(sharedPath);
+                lock (localGate)
                 {
-                    File.Delete(localPath);
-                    results.Updated.Add(file);
+                    // Saved again since it was read, so it is newer than the deletion. The next sync sends it.
+                    if (Read(localPath)?.Hash != local?.Hash)
+                        return;
+                    if (local is not null)
+                    {
+                        DeleteIfThere(localPath);
+                        results.Updated.Add(file);
+                    }
                 }
 
                 SetHash(file, null);
                 return;
             }
 
-            File.Delete(markerPath);
+            DeleteIfThere(markerPath);
         }
 
         if (local is null && shared is null)
@@ -226,7 +257,15 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         }
 
         var keepLocal = baseline is not null && local.Modified > shared.Modified;
-        results.Conflicts.Add(WriteConflictCopy(sharedPath, keepLocal ? shared : local));
+        var copy = WriteConflictCopy(sharedPath, keepLocal ? shared : local);
+        results.Conflicts.Add(copy);
+        lock (stateGate)
+        {
+            var current = LoadState();
+            current.Conflicts.Add(copy);
+            SaveState(current);
+        }
+
         if (keepLocal)
         {
             Put(sharedPath, local);
@@ -240,9 +279,13 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         void TakeShared()
         {
             // Skip if the file changed or was deleted since it was read; the next sync handles it.
-            if (Read(localPath)?.Hash != local?.Hash || PendingDeletion(file) is not null)
-                return;
-            Put(localPath, shared);
+            lock (localGate)
+            {
+                if (Read(localPath)?.Hash != local?.Hash || PendingDeletion(file) is not null)
+                    return;
+                Put(localPath, shared);
+            }
+
             SetHash(file, shared.Hash);
             results.Updated.Add(file);
         }
@@ -276,6 +319,13 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         return new(content, Convert.ToHexString(SHA256.HashData(content)), File.GetLastWriteTimeUtc(path));
     }
 
+    // File.Delete accepts a missing file, but not a missing folder.
+    private static void DeleteIfThere(string path)
+    {
+        if (File.Exists(path))
+            File.Delete(path);
+    }
+
     private static IEnumerable<string> FindFiles(string root)
     {
         var files = SyncedFiles.Select(f => Path.Combine(root, f)).Where(File.Exists);
@@ -286,7 +336,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
             .Select(f => Normalise(Path.GetRelativePath(root, f)));
     }
 
-    private static bool IsSettingsFile(string path)
+    internal static bool IsSettingsFile(string path)
     {
         var name = Path.GetFileName(path);
         return name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
@@ -296,7 +346,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
 
     private static string Normalise(string path) => path.Replace('\\', '/');
 
-    private static bool IsJson(byte[] content)
+    internal static bool IsJson(byte[] content)
     {
         try
         {
@@ -355,6 +405,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
                     Folder = saved.Folder,
                     Hashes = new(saved.Hashes, StringComparer.OrdinalIgnoreCase),
                     Deletions = new(saved.Deletions, StringComparer.OrdinalIgnoreCase),
+                    Conflicts = saved.Conflicts,
                 };
             }
         }

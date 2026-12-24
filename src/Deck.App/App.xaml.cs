@@ -1,12 +1,14 @@
 using System.Windows;
 using System.Windows.Threading;
 using Deck.App.Apps;
+using Deck.App.Notes;
 using Deck.App.Platform;
 using Deck.App.Settings;
 using Deck.App.Themes;
 using Deck.App.Toolbar;
 using Deck.App.Tools;
 using Deck.Core.Apps;
+using Deck.Core.Notes;
 using Deck.Core.Settings;
 using Deck.Core.Storage;
 
@@ -18,6 +20,7 @@ public sealed partial class App : Application
     private readonly TimeProvider clock = TimeProvider.System;
     private readonly Stack<IDisposable> disposables = [];
     private SyncRunner? sync;
+    private NotesApp? notes;
     private Log? log;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -78,7 +81,7 @@ public sealed partial class App : Application
         var machine = new LiveSettings<MachineSettings>(machineStore, "machine.json");
         if (isTestCopy && machine.Current.SaveFolder == MachineSettings.DefaultSaveFolder)
             machine.Update(m => m with { SaveFolder = Path.Combine(paths.Root, "save-folder"), StartWithWindows = false });
-        var folderSync = new SaveFolderSync(paths.Data, paths.Baseline, clock);
+        var folderSync = new SaveFolderSync(paths.Data, paths.Baseline, clock, dataStore);
         dataStore.Damaged += folderSync.Forget;
         var appearance = new LiveSettings<AppearanceSettings>(dataStore, "appearance.json");
         var secretPrefix = isTestCopy ? "Deck test copy" : "Deck";
@@ -105,15 +108,26 @@ public sealed partial class App : Application
         var stopSwitch = new StopSwitch(hotkeys, machine);
         var toolServices = new ToolServices(new Tools.Mouse(pointer), monitors, stopSwitch, clock, appSettings.For, () => new PrecisionTicker());
         Tool[] tools = [new AutoClicker(toolServices), new MouseMover(toolServices)];
-        var catalog = new AppCatalog(e.Args.Contains("--sample-app") ? [.. tools, new SampleApp()] : tools, machine);
+        TrayIcon? tray = null;
+        WindowService? windows = null;
+        notes = new NotesApp(new(
+            new NoteStore(dataStore, folderSync, paths.Data, clock),
+            new(machineStore, "notes-layout.json"),
+            monitors, pointer, clock, appSettings.For,
+            (model, app) => new NoteWindow(model, app, theme, () => windows!.OpenAppSettings(app.Descriptor.Id)),
+            (title, text) => tray!.Tell(title, text),
+            (title, text) => tray!.Notify(title, text)));
+        sync.Finished += notes.AfterSync;
+        IDeckApp[] builtIn = [notes, .. tools];
+        var catalog = new AppCatalog(e.Args.Contains("--sample-app") ? [.. builtIn, new SampleApp()] : builtIn, machine);
         var launcher = new ItemLauncher();
         ShortcutManager? shortcuts = null;
-        WindowService? windows = null;
         AppManager? manager = null;
         windows = new WindowService(CreateWindow);
         var viewModel = new ToolbarViewModel(catalog, appSettings, machine, launcher, windows);
         var window = new ToolbarWindow(viewModel, appearance);
-        var controller = new ToolbarController(monitors, pointer, new FullScreenDetector(), window, machine);
+        var fullScreen = new FullScreenDetector();
+        var controller = new ToolbarController(monitors, pointer, fullScreen, window, machine);
 
         var started = clock.GetTimestamp();
         TimeSpan Now() => clock.GetElapsedTime(started);
@@ -139,7 +153,7 @@ public sealed partial class App : Application
         };
 
         shortcuts = new ShortcutManager(hotkeys, machine, catalog, Toggle, OpenApp);
-        var tray = new TrayIcon(Open, windows.OpenSettings, paused => controller.TriggerPaused = paused, stopSwitch.StopAll, Shutdown);
+        tray = new TrayIcon(Open, windows.OpenSettings, paused => controller.TriggerPaused = paused, stopSwitch.StopAll, Leave);
         disposables.Push(tray);
         var running = new RunningTools(tools, catalog);
         var mark = new RunningMark();
@@ -222,7 +236,42 @@ public sealed partial class App : Application
         var timer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(30) };
         timer.Tick += (_, _) => controller.Tick(Now());
         timer.Start();
+
+        // .NET remembers the time zone until told otherwise, and reminders follow the clock on the wall.
+        Microsoft.Win32.SystemEvents.TimeChanged += (_, _) => TimeZoneInfo.ClearCachedData();
+        var reminders = new ReminderCard(notes);
+        catalog.Changed += TurnNotes;
+        notes.DueChanged += ShowReminders;
+        TurnNotes();
+        var everySecond = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        everySecond.Tick += (_, _) =>
+        {
+            notes.Tick();
+            ShowReminders();
+        };
+        everySecond.Start();
         _ = sync.RunAsync();
+
+        void TurnNotes() => notes.Turn(catalog.IsOn(notes.Descriptor.Id));
+
+        void ShowReminders()
+        {
+            var main = monitors.Current.FirstOrDefault(m => m.IsPrimary);
+            reminders.Show(notes.Due.Count > 0 && main is not null && !fullScreen.IsFullScreen(main), main, machine.Current.Side);
+        }
+
+        void Leave()
+        {
+            while (notes.Save() is { } problem)
+            {
+                if (MessageBox.Show($"A note could not be saved.\n\n{problem}\n\nTry again? Choose No to exit without its last changes.",
+                    "Deck", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.No)
+                    break;
+            }
+
+            notes.Turn(false);
+            Shutdown();
+        }
 
         void ShowRunning()
         {
@@ -275,8 +324,15 @@ public sealed partial class App : Application
         }
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        notes?.Turn(false);
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        notes?.Turn(false);
         sync?.Finish();
         while (disposables.TryPop(out var item))
             item.Dispose();

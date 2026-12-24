@@ -20,6 +20,9 @@ public sealed class JsonFileStore(string root, TimeProvider clock)
 
     private readonly Lock gate = new();
 
+    /// <summary>Held while a file is written, so that the sync can check a file and replace it in one step.</summary>
+    internal Lock Gate => gate;
+
     /// <summary>Raised after a save, with the relative path.</summary>
     public event Action<string>? Saved;
 
