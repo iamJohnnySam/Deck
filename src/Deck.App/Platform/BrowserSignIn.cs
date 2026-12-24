@@ -16,12 +16,13 @@ public sealed class BrowserSignIn(DeviceFlow flow, ISecretStore secrets, TimePro
     private string? refused;
     private Task<string>? renewing;
 
+    /// <summary>Whether there is a sign-in that GitHub has not refused.</summary>
     public bool HasToken
     {
         get
         {
             lock (gate)
-                return token is not null;
+                return token is not null && token.Access != refused;
         }
     }
 

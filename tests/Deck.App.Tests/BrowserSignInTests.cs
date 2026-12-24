@@ -178,6 +178,17 @@ public sealed class BrowserSignInTests : IDisposable
         : """{ "device_code": "secret", "user_code": "ABCD-1234", "expires_in": 900, "interval": 5 }""";
 
     [Fact]
+    public void Window_does_not_say_signed_in_once_GitHub_refused_the_token()
+    {
+        signIn.SignedIn(Token());
+        using (var window = Window())
+            Assert.True(window.IsDone);
+        signIn.Forget();
+        using var after = Window();
+        Assert.False(after.IsDone);
+    }
+
+    [Fact]
     public async Task Window_shows_the_code_then_that_it_worked()
     {
         AnswerSignIn("""{ "access_token": "access-new" }""");
