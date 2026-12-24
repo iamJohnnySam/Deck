@@ -15,6 +15,9 @@
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="ShowWhen" />
             <ContextMenu x:Key="NoteMenu" Opened="OnMenuOpened">
+                <MenuItem Header="Done" Click="OnDone" />
+                <MenuItem Header="Snooze" Click="OnSnooze" />
+                <Separator Tag="Answer" />
                 <MenuItem Command="Cut" />
                 <MenuItem Command="Copy" />
                 <MenuItem Command="Paste" />
@@ -67,6 +70,10 @@
                 <DatePicker SelectedDate="{Binding DueDate}" Margin="0,0,6,6" Width="140" AutomationProperties.Name="Date" />
                 <TextBox Text="{Binding DueTime, UpdateSourceTrigger=LostFocus}" KeyDown="OnTimeKey" Margin="0,0,6,6" Width="84" AutomationProperties.Name="Time" />
                 <ComboBox ItemsSource="{Binding Repeats}" SelectedItem="{Binding RepeatLabel}" Margin="0,0,0,6" Width="160" AutomationProperties.Name="Repeat" />
+            </WrapPanel>
+            <WrapPanel Visibility="{Binding IsWaiting, Converter={StaticResource ShowWhen}}">
+                <Button Content="Done" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,6,6" Click="OnDone" />
+                <Button Content="Snooze" Margin="0,0,0,6" Click="OnSnooze" />
             </WrapPanel>
             <TextBlock Text="{Binding TimeError}" TextWrapping="Wrap" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive">
                 <TextBlock.Style>

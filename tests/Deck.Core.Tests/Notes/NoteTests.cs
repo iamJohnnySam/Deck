@@ -38,7 +38,7 @@ public sealed class NoteStoreTests : IDisposable
         {
             var report = await Sync.SyncAsync(save, TestContext.Current.CancellationToken);
             Notes.Reload(report.UpdatedLocally);
-            Notes.Adopt(report.ConflictCopies);
+            Notes.Adopt();
             return report;
         }
     }
@@ -210,6 +210,103 @@ public sealed class NoteStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Emptying_the_bin_on_a_pc_that_was_off_keeps_what_was_restored_elsewhere()
+    {
+        var note = Write(a, "x");
+        a.Notes.Bin(note.Id);
+        a.Notes.Flush();
+        await a.Run();
+        await b.Run();
+        b.Notes.Restore(note.Id);
+        b.Notes.Update(note.Id, n => n with { Text = Words("weeks of work") });
+        b.Notes.Flush();
+        await b.Run();
+        clock.Now = DateTimeOffset.UtcNow.AddDays(40);
+        a.Notes.Purge(30);
+        await a.Run();
+        await b.Run();
+        Assert.Equal("weeks of work", Assert.Single(b.Notes.Live).PlainText);
+        Assert.Equal("weeks of work", Assert.Single(a.Notes.Live).PlainText);
+    }
+
+    [Fact]
+    public async Task An_edit_not_yet_synced_outlives_a_deletion_elsewhere()
+    {
+        var note = Write(a, "x");
+        await a.Run();
+        await b.Run();
+        b.Notes.Update(note.Id, n => n with { Text = Words("offline work") });
+        b.Notes.Flush();
+        clock.Now = DateTimeOffset.UtcNow.AddDays(1);
+        a.Notes.DeleteForever(note.Id);
+        await a.Run();
+        await b.Run();
+        Assert.Equal("offline work", Assert.Single(b.Notes.Live).PlainText);
+    }
+
+    [Fact]
+    public async Task A_save_before_the_sync_is_heard_of_keeps_the_other_version()
+    {
+        var note = Write(a, "start");
+        await a.Run();
+        await b.Run();
+        b.Notes.Update(note.Id, n => n with { Text = Words("from b") });
+        b.Notes.Flush();
+        await b.Run();
+        var report = await a.Sync.SyncAsync(folder["save"], TestContext.Current.CancellationToken);
+        a.Notes.Update(note.Id, n => n with { Text = Words("from a") });
+        Assert.Null(a.Notes.Flush());
+        a.Notes.Reload(report.UpdatedLocally);
+        a.Notes.Adopt();
+        a.Notes.Flush();
+        Assert.Equal(["from a", "from b"], a.Notes.Live.Select(n => n.PlainText).Order());
+        a.Restart();
+        Assert.Equal(["from a", "from b"], a.Notes.Live.Select(n => n.PlainText).Order());
+        await a.Run();
+        await b.Run();
+        Assert.Equal(["from a", "from b"], b.Notes.Live.Select(n => n.PlainText).Order());
+    }
+
+    [Fact]
+    public async Task A_conflict_nobody_heard_of_is_shown_after_a_restart_and_only_once()
+    {
+        var note = Write(a, "start");
+        await a.Run();
+        await b.Run();
+        a.Notes.Update(note.Id, n => n with { Text = Words("from a") });
+        a.Notes.Flush();
+        await a.Run();
+        b.Notes.Update(note.Id, n => n with { Text = Words("from b") });
+        b.Notes.Flush();
+        await b.Sync.SyncAsync(folder["save"], TestContext.Current.CancellationToken);
+        var again = new SaveFolderSync(b.Root, folder["b-baseline.json"], clock, b.Files);
+        var restarted = new NoteStore(b.Files, again, b.Root, clock);
+        restarted.Adopt();
+        Assert.Equal(["from a", "from b"], restarted.Live.Select(n => n.PlainText).Order());
+        restarted.DeleteForever(restarted.Live.Single(n => n.Title.Length > 0).Id);
+        restarted.Adopt();
+        Assert.Single(restarted.Live);
+    }
+
+    [Fact]
+    public void A_note_rewritten_by_a_newer_deck_is_not_overwritten()
+    {
+        var note = Write(a, "mine");
+        var file = $"a/notes/{note.Id}.json";
+        folder.Write(file, """{ "kind": "Hologram", "title": "newer" }""");
+        a.Notes.Update(note.Id, n => n with { Text = Words("mine, edited") });
+        a.Notes.Flush();
+        Assert.Contains("Hologram", folder.Read(file));
+        Assert.Equal("mine, edited", Assert.Single(a.Notes.Live).PlainText);
+
+        var second = Write(a, "second");
+        folder.Write($"a/notes/{second.Id}.json", """{ "kind": "Hologram", "title": "newer" }""");
+        a.Notes.Reload([$"notes/{second.Id}.json"]);
+        Assert.Null(a.Notes.Find(second.Id));
+        Assert.Contains("Hologram", folder.Read($"a/notes/{second.Id}.json"));
+    }
+
+    [Fact]
     public async Task A_note_deleted_before_it_was_ever_saved_does_not_stop_the_sync()
     {
         var note = a.Notes.Create(NoteKind.Note, "Yellow");
@@ -343,6 +440,19 @@ public class ReminderTests
         var again = Reminders.Set(done, new(2026, 2, 1, 9, 0, 0), Repeat.Never);
         Assert.True(Reminders.IsDue(again, At("2026-02-01T09:00")));
     }
+
+    [Fact]
+    public void Changing_only_the_time_keeps_the_day_of_the_month()
+    {
+        var note = Reminders.Done(From("2026-01-31T09:00", Repeat.Monthly), At("2026-01-31T09:01"));
+        note = Reminders.SetTime(note, TimeSpan.FromHours(10));
+        Assert.Equal(new DateTime(2026, 2, 28, 10, 0, 0), note.Due);
+        Assert.Equal(new DateTime(2026, 3, 31, 10, 0, 0), Reminders.Done(note, At("2026-02-28T10:01")).Due);
+    }
+
+    [Fact]
+    public void Monday_to_friday_never_starts_on_a_weekend() =>
+        Assert.Equal(new DateTime(2026, 1, 12, 9, 0, 0), From("2026-01-10T09:00", Repeat.Weekdays).Due);
 
     [Fact]
     public void The_end_of_time_ends_a_repeat() =>

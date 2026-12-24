@@ -143,6 +143,102 @@ public sealed class NotesAppTests : IDisposable
     }
 
     [Fact]
+    public void Windows_moving_a_note_off_a_lost_monitor_is_not_the_users_choice()
+    {
+        var window = New();
+        window.Bounds = new(2500, 300, 300, 300);
+        app.Tick();
+        clock.Now = clock.Now.AddMinutes(1);
+        window.Bounds = new(580, 300, 300, 300);
+        app.Tick();
+        screens.Set(Screens.Main);
+        screens.Set(Screens.Main, Screens.Second);
+        Assert.Equal(2500, window.Bounds.X);
+        window.Bounds = new(600, 300, 300, 300);
+        screens.Set(Screens.Main);
+        screens.Set(Screens.Main, Screens.Second);
+        Assert.Equal(2500, window.Bounds.X);
+    }
+
+    [Fact]
+    public void Notes_open_and_save_when_their_places_cannot_be_saved()
+    {
+        app.Invoke("note");
+        using (new FileStream(folder["notes-layout.json"], FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var window = New(text: "second");
+            window.Bounds = new(10, 10, 300, 300);
+            Assert.True(app.IsOpen(window.Model.Id));
+            Assert.Null(app.Save());
+        }
+
+        app.Tick();
+        app.Turn(false);
+        app = Start();
+        Assert.Contains(windows.Values, w => w.Bounds.X == 10);
+    }
+
+    [Fact]
+    public void A_waiting_reminder_can_be_answered_from_its_note()
+    {
+        var model = New("reminder", "call").Model;
+        Assert.False(model.IsWaiting);
+        clock.Now = clock.Now.AddHours(2);
+        app.Tick();
+        Assert.True(model.IsWaiting);
+        app.Done(model.Id);
+        Assert.False(model.IsWaiting);
+    }
+
+    [Fact]
+    public void An_unchanged_time_does_not_wake_a_finished_reminder()
+    {
+        var model = New("reminder", "call").Model;
+        app.Done(model.Id);
+        model.DueTime = model.DueTime;
+        model.DueDate = model.DueDate;
+        Assert.True(model.Note.IsDone);
+    }
+
+    [Fact]
+    public void Several_pasted_lines_become_several_items()
+    {
+        var model = New("checklist").Model;
+        var one = model.AddItem();
+        one.Text = "one";
+        model.AddItem().Text = "end";
+        model.AddLines(one, ["two", "", "three"]);
+        Assert.Equal(["one", "two", "three", "end"], model.Items.Select(i => i.Text));
+        Assert.Equal(4, app.Store.Find(model.Id)!.Items.Count);
+    }
+
+    [Fact]
+    public void A_change_from_elsewhere_keeps_the_same_checklist_lines()
+    {
+        var model = New("checklist").Model;
+        var one = model.AddItem();
+        one.Text = "one";
+        app.Tick();
+        var file = $"data/notes/{model.Id}.json";
+        folder.Write(file, folder.Read(file).Replace("\"one\"", "\"uno\""));
+        app.AfterSync(new(SyncState.UpToDate, [$"notes/{model.Id}.json"], [], null));
+        Assert.Same(one, Assert.Single(model.Items));
+        Assert.Equal("uno", one.Text);
+        Assert.False(app.Store.HasUnsaved);
+    }
+
+    [Fact]
+    public void Deleting_for_good_asks_first()
+    {
+        app.Bin(New().Model.Id);
+        using var panel = new NotesPanelViewModel(app) { ShowsBin = true };
+        panel.DeleteCommand.Execute(Assert.Single(panel.Rows));
+        Assert.Single(app.Store.InBin);
+        panel.DeleteCommand.Execute(Assert.Single(panel.Rows));
+        Assert.Empty(app.Store.InBin);
+    }
+
+    [Fact]
     public void Deleting_closes_the_window_and_restoring_opens_it()
     {
         var id = New().Model.Id;
@@ -160,10 +256,13 @@ public sealed class NotesAppTests : IDisposable
         Set("days", 3);
         app.Bin(New().Model.Id);
         clock.Now = clock.Now.AddDays(2);
-        app.Tick();
+        app.AfterSync(new(SyncState.UpToDate, [], [], null));
         Assert.Single(app.Store.InBin);
         clock.Now = clock.Now.AddDays(2);
         app.Tick();
+        app.AfterSync(new(SyncState.FolderUnavailable, [], [], null));
+        Assert.Single(app.Store.InBin);
+        app.AfterSync(new(SyncState.UpToDate, [], [], null));
         Assert.Empty(app.Store.InBin);
     }
 

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Deck.Core.Storage;
 
@@ -17,6 +19,9 @@ public sealed class NoteStore
     private readonly Dictionary<string, Note> notes = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> unsaved = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Each note's file as it was last read or written here. Anything else on disk came from another PC.</summary>
+    private readonly Dictionary<string, string> onDisk = new(StringComparer.OrdinalIgnoreCase);
+
     public NoteStore(JsonFileStore store, SaveFolderSync sync, string dataRoot, TimeProvider clock)
     {
         (this.store, this.sync, this.dataRoot, this.clock) = (store, sync, dataRoot, clock);
@@ -25,7 +30,7 @@ public sealed class NoteStore
             return;
         foreach (var file in Directory.EnumerateFiles(folder, "*.json").Where(SaveFolderSync.IsSettingsFile))
         {
-            if (Load(Path.GetFileNameWithoutExtension(file)) is { } note)
+            if (TryLoad(Path.GetFileNameWithoutExtension(file), out var note) && note is not null)
                 notes[note.Id] = note;
         }
     }
@@ -69,8 +74,7 @@ public sealed class NoteStore
         {
             try
             {
-                store.Save(FileOf(id), notes[id]);
-                unsaved.Remove(id);
+                SaveOne(id);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -108,19 +112,30 @@ public sealed class NoteStore
             if (file.Split('/') is not [Folder, var name])
                 continue;
             var id = Path.GetFileNameWithoutExtension(name);
-            var onDisk = File.Exists(Path.Combine(dataRoot, file)) ? Load(id) : null;
+            if (!TryLoad(id, out var arrived))
+                continue;    // In use just now. Its old text here cannot overwrite it, because saving compares first.
+            var isThere = File.Exists(Path.Combine(dataRoot, file));
             if (unsaved.Contains(id))
             {
                 // It was being edited here, so the edit stays and what arrived becomes a note beside it.
-                if (onDisk is { DeletedAt: null })
-                    AddOtherVersion(onDisk, notes[id]);
+                try
+                {
+                    if (arrived is not null)
+                        AddOtherVersion(id, onDisk[id], arrived);
+                    else if (isThere)
+                        MoveAside(id);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // Both are in memory and still count as unsaved, so the next save tries again.
+                }
             }
-            else if (onDisk is not null)
+            else if (arrived is not null)
             {
-                notes[id] = onDisk;
+                notes[id] = arrived;
                 Changed?.Invoke(id);
             }
-            else if (notes.ContainsKey(id) && !File.Exists(Path.Combine(dataRoot, file)))
+            else if (notes.ContainsKey(id))
             {
                 Remove(id);
             }
@@ -128,19 +143,33 @@ public sealed class NoteStore
     }
 
     /// <summary>Turns the copies a sync set aside into notes, so that they are seen. Returns the names of those it could not read.</summary>
-    public IReadOnlyList<string> Adopt(IEnumerable<string> copies)
+    public IReadOnlyList<string> Adopt()
     {
         List<string> unread = [];
-        foreach (var copy in copies.Where(c => Path.GetFileName(Path.GetDirectoryName(c)) == Folder))
+        foreach (var copy in sync.PendingConflicts)
         {
+            // The rest belong to settings. Those stay in the save folder.
+            var isNote = Path.GetFileName(Path.GetDirectoryName(copy)) == Folder;
             try
             {
-                if (JsonSerializer.Deserialize<Note>(File.ReadAllText(copy), JsonFileStore.Options) is { DeletedAt: null } note)
-                    AddOtherVersion(note, Find(Path.GetFileName(copy).Split('.')[0]));
+                if (isNote && File.Exists(copy))
+                {
+                    var text = File.ReadAllText(copy);
+                    if (Read(text) is { } note)
+                        AddOtherVersion(Path.GetFileName(copy).Split('.')[0], text, note);
+                    else
+                        unread.Add(Path.GetFileName(copy));
+                }
+                else if (isNote && !Directory.Exists(Path.GetDirectoryName(copy)))
+                {
+                    continue;    // The save folder is away. Try again when it is back.
+                }
+
+                sync.ConflictDone(copy);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                unread.Add(Path.GetFileName(copy));
+                // Still on the list for next time.
             }
         }
 
@@ -163,14 +192,59 @@ public sealed class NoteStore
         return Text(a) == Text(b);
     }
 
-    /// <summary>Skipped when only its looks or a reminder's state differ, so that answering a reminder on two PCs does not double it.</summary>
-    private void AddOtherVersion(Note note, Note? kept)
+    /// <summary>
+    /// Saves the other version of a note as a note of its own, at once. Its id comes from its content, so doing this twice makes one note.
+    /// Skipped when only its looks or a reminder's state differ, so that answering a reminder on two PCs does not double it.
+    /// </summary>
+    private void AddOtherVersion(string id, string text, Note note)
     {
         static Note Content(Note n) => new() { Title = n.Title, Text = n.Text, Items = n.Items, Start = n.Start, Repeat = n.Repeat };
-        if (kept is { DeletedAt: null } && IsSame(Content(note), Content(kept)))
+        if (note.DeletedAt is not null || (Find(id) is { DeletedAt: null } kept && IsSame(Content(note), Content(kept))))
             return;
-        Add(note with { Title = $"{note.Name} (other version)" });
+        var otherId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id + text)))[..32].ToLowerInvariant();
+        if (notes.ContainsKey(otherId))
+        {
+            if (unsaved.Contains(otherId))
+                SaveOne(otherId);
+            return;
+        }
+
+        Put(note with { Id = otherId, Title = $"{note.Name} (other version)" });
+        SaveOne(otherId);
         KeptBoth?.Invoke();
+    }
+
+    /// <summary>Gives the text here a new id, because its file now holds something this version of Deck cannot read.</summary>
+    private void MoveAside(string id)
+    {
+        var note = notes[id];
+        Remove(id);
+        SaveOne(Add(note).Id);
+    }
+
+    private void SaveOne(string id)
+    {
+        lock (store.Gate)
+        {
+            // A sync may have replaced the file since it was last read here.
+            var path = Path.Combine(dataRoot, FileOf(id));
+            if (File.Exists(path) && AtomicFile.WaitWhileInUse(() => File.ReadAllText(path)) is var text && text != onDisk.GetValueOrDefault(id))
+            {
+                if (Read(text) is { } other)
+                {
+                    AddOtherVersion(id, text, other);
+                }
+                else if (SaveFolderSync.IsJson(Encoding.UTF8.GetBytes(text)))
+                {
+                    MoveAside(id);
+                    return;
+                }
+            }
+
+            store.Save(FileOf(id), notes[id]);
+            onDisk[id] = JsonSerializer.Serialize(notes[id], JsonFileStore.Options);
+            unsaved.Remove(id);
+        }
     }
 
     private Note Add(Note note)
@@ -191,33 +265,42 @@ public sealed class NoteStore
     {
         notes.Remove(id);
         unsaved.Remove(id);
+        onDisk.Remove(id);
         Changed?.Invoke(id);
     }
 
-    private Note? Load(string id)
+    private static Note? Read(string text)
     {
         try
         {
-            var text = AtomicFile.WaitWhileInUse(() => File.ReadAllText(Path.Combine(dataRoot, FileOf(id))));
-            try
-            {
-                return JsonSerializer.Deserialize<Note>(text, JsonFileStore.Options) is { } note ? note with { Id = id } : null;
-            }
-            catch (JsonException) when (SaveFolderSync.IsJson(System.Text.Encoding.UTF8.GetBytes(text)))
-            {
-                // Complete, but not something this version understands. A newer Deck may have written it.
-                return null;
-            }
-            catch (JsonException)
-            {
-                // Sets the damaged file aside, and the next sync brings back the save folder's copy.
-                store.Load<Note>(FileOf(id));
-                return null;
-            }
+            return JsonSerializer.Deserialize<Note>(text, JsonFileStore.Options);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>False when the file could not be opened. The note is null when there is none that this version of Deck understands.</summary>
+    private bool TryLoad(string id, out Note? note)
+    {
+        note = null;
+        try
+        {
+            var path = Path.Combine(dataRoot, FileOf(id));
+            if (!File.Exists(path))
+                return true;
+            var text = AtomicFile.WaitWhileInUse(() => File.ReadAllText(path));
+            note = Read(text) is { } read ? read with { Id = id } : null;
+            if (note is not null)
+                onDisk[id] = text;
+            else if (!SaveFolderSync.IsJson(Encoding.UTF8.GetBytes(text)))
+                store.Load<Note>(FileOf(id));    // Sets the damaged file aside. The next sync brings back the save folder's copy.
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return null;
+            return false;
         }
     }
 }

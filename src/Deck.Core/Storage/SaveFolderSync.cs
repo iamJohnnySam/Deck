@@ -31,6 +31,9 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         public string Folder { get; set; } = "";
         public Dictionary<string, string> Hashes { get; init; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, DateTime> Deletions { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Conflict copies that nobody has dealt with yet.</summary>
+        public List<string> Conflicts { get; init => field = value ?? []; } = [];
     }
 
     private sealed record Deletion(DateTime DeletedAt);
@@ -78,6 +81,26 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         {
             var current = LoadState();
             if (current.Hashes.Remove(Normalise(relativePath)))
+                SaveState(current);
+        }
+    }
+
+    /// <summary>Conflict copies that nobody has dealt with yet, kept across restarts.</summary>
+    internal IReadOnlyList<string> PendingConflicts
+    {
+        get
+        {
+            lock (stateGate)
+                return [.. LoadState().Conflicts];
+        }
+    }
+
+    internal void ConflictDone(string copy)
+    {
+        lock (stateGate)
+        {
+            var current = LoadState();
+            if (current.Conflicts.Remove(copy))
                 SaveState(current);
         }
     }
@@ -162,7 +185,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
 
         if (PendingDeletion(file) is { } deletedHere)
         {
-            var changedElsewhere = shared is not null && shared.Hash != baseline && shared.Modified > deletedHere;
+            var changedElsewhere = shared is not null && shared.Hash != baseline && (baseline is not null || shared.Modified > deletedHere);
             if (local is null && !changedElsewhere)
             {
                 AtomicFile.Write(markerPath, JsonSerializer.SerializeToUtf8Bytes(new Deletion(deletedHere), JsonFileStore.Options));
@@ -179,7 +202,8 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         {
             var deletedAt = JsonSerializer.Deserialize<Deletion>(marker.Content, JsonFileStore.Options)?.DeletedAt ?? default;
             var sharedIsNewer = shared?.Modified > deletedAt;
-            var localIsNewer = local?.Modified > deletedAt && local.Hash != baseline;
+            // A change that the deleting PC never saw is kept, whenever it was made.
+            var localIsNewer = local is not null && local.Hash != baseline && (baseline is not null || local.Modified > deletedAt);
             if (!sharedIsNewer && !localIsNewer)
             {
                 DeleteIfThere(sharedPath);
@@ -233,7 +257,15 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         }
 
         var keepLocal = baseline is not null && local.Modified > shared.Modified;
-        results.Conflicts.Add(WriteConflictCopy(sharedPath, keepLocal ? shared : local));
+        var copy = WriteConflictCopy(sharedPath, keepLocal ? shared : local);
+        results.Conflicts.Add(copy);
+        lock (stateGate)
+        {
+            var current = LoadState();
+            current.Conflicts.Add(copy);
+            SaveState(current);
+        }
+
         if (keepLocal)
         {
             Put(sharedPath, local);
@@ -373,6 +405,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
                     Folder = saved.Folder,
                     Hashes = new(saved.Hashes, StringComparer.OrdinalIgnoreCase),
                     Deletions = new(saved.Deletions, StringComparer.OrdinalIgnoreCase),
+                    Conflicts = saved.Conflicts,
                 };
             }
         }

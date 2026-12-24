@@ -38,8 +38,20 @@
         </Grid>
         <Button DockPanel.Dock="Bottom" Margin="0,10,0,0" Content="{Binding BinText}" Command="{Binding ToggleBinCommand}" />
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="{Binding Message}" AutomationProperties.LiveSetting="Polite" />
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-            <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+        <Grid>
+            <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.Template>
+                    <ControlTemplate TargetType="ItemsControl">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" CanContentScroll="True">
+                            <ItemsPresenter />
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </ItemsControl.Template>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <DockPanel Margin="0,0,8,2">
@@ -64,10 +76,15 @@
                                 <Setter TargetName="Remove" Property="ToolTip" Value="Delete for good" />
                                 <Setter TargetName="Use" Property="ToolTip" Value="Put back" />
                             </DataTrigger>
+                            <DataTrigger Binding="{Binding IsAsking}" Value="True">
+                                <Setter TargetName="Remove" Property="Content" Value="Delete for good?" />
+                                <Setter TargetName="Remove" Property="FontFamily" Value="Segoe UI" />
+                                <Setter TargetName="Remove" Property="Foreground" Value="{DynamicResource Danger}" />
+                            </DataTrigger>
                         </DataTemplate.Triggers>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-        </ScrollViewer>
+        </Grid>
     </DockPanel>
 </UserControl>

@@ -237,6 +237,8 @@ public sealed partial class App : Application
         timer.Tick += (_, _) => controller.Tick(Now());
         timer.Start();
 
+        // .NET remembers the time zone until told otherwise, and reminders follow the clock on the wall.
+        Microsoft.Win32.SystemEvents.TimeChanged += (_, _) => TimeZoneInfo.ClearCachedData();
         var reminders = new ReminderCard(notes);
         catalog.Changed += TurnNotes;
         notes.DueChanged += ShowReminders;

@@ -38,7 +38,20 @@ public sealed class NotesApp : IDeckApp
 {
     private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromSeconds(10);
     private readonly NoteServices services;
-    private readonly Dictionary<string, (INoteWindow Window, PixelRect Placed)> open = [];
+    // Longer than Windows takes to move windows off a monitor that went away and then say so.
+    private static readonly TimeSpan MoveSettles = TimeSpan.FromSeconds(3);
+
+    private sealed class OpenNote(INoteWindow window)
+    {
+        public INoteWindow Window => window;
+        public PixelRect Placed { get; set; }
+        public NotePlace? Before { get; set; }
+        public DateTimeOffset MovedAt { get; set; }
+    }
+
+    private readonly Dictionary<string, OpenNote> open = [];
+    private Dictionary<string, NotePlace> places;
+    private bool placesUnsaved;
     private readonly HashSet<string> told = [];
     private DateTimeOffset nextPurge;
     private DateTimeOffset nextSave;
@@ -50,6 +63,7 @@ public sealed class NotesApp : IDeckApp
     {
         this.services = services;
         Settings = services.Settings(Descriptor);
+        places = services.Layout.Current.Notes;
         Store.Changed += OnStoreChanged;
         Store.KeptBoth += () => keptBoth = true;
         services.Monitors.Changed += PlaceAll;
@@ -143,9 +157,10 @@ public sealed class NotesApp : IDeckApp
         {
             var window = services.NewWindow(new(Store, id, services.Clock), this);
             var place = PlaceOf(id) ?? NewPlace();
-            SetPlace(id, place with { IsOpen = true });
             window.Place(NotePlacement.Fit(place.Rect(), services.Monitors.Current), place.OnTop);
-            open[id] = shown = (window, window.Bounds);
+            open[id] = shown = new(window) { Placed = window.Bounds };
+            window.Model.IsWaiting = Due.Any(n => n.Id == id);
+            SetPlace(id, place with { IsOpen = true });
             Changed?.Invoke();
         }
 
@@ -204,14 +219,10 @@ public sealed class NotesApp : IDeckApp
     {
         var now = services.Clock.GetLocalNow();
         CommitAll();
+        if (placesUnsaved)
+            SavePlaces();
         if (Store.HasUnsaved && now >= nextSave)
             Write(now);
-        if (now >= nextPurge)
-        {
-            nextPurge = now.AddHours(6);
-            Store.Purge((int)Settings.Get<double>("days"));
-        }
-
         FindDue(now);
     }
 
@@ -228,7 +239,15 @@ public sealed class NotesApp : IDeckApp
         CommitAll();
         keptBoth = false;
         Store.Reload(report.UpdatedLocally);
-        var unread = Store.Adopt(report.ConflictCopies);
+        var unread = Store.Adopt();
+        // Only now is it certain that no other PC has taken a note back out of the bin.
+        var now = services.Clock.GetLocalNow();
+        if (report.State == SyncState.UpToDate && now >= nextPurge)
+        {
+            nextPurge = now.AddHours(6);
+            Store.Purge((int)Settings.Get<double>("days"));
+        }
+
         if (unread.Count > 0)
             services.Warn("A note changed on two PCs", $"The other version is in the save folder as {unread[0]}.");
         else if (keptBoth)
@@ -263,6 +282,8 @@ public sealed class NotesApp : IDeckApp
         if (due.SequenceEqual(Due))
             return;
         Due = due;
+        foreach (var (id, shown) in open)
+            shown.Window.Model.IsWaiting = due.Any(n => n.Id == id);
         told.IntersectWith(due.Select(n => n.Id));
         foreach (var note in due.Where(n => told.Add(n.Id)))
         {
@@ -284,7 +305,11 @@ public sealed class NotesApp : IDeckApp
         }
 
         if (Store.Find(id) is null && PlaceOf(id) is not null)
-            services.Layout.Update(l => l with { Notes = new(l.Notes.Where(n => n.Key != id)) });
+        {
+            places = new(places.Where(p => p.Key != id));
+            SavePlaces();
+        }
+
         Changed?.Invoke();
     }
 
@@ -309,7 +334,7 @@ public sealed class NotesApp : IDeckApp
         var bounds = shown.Window.Bounds;
         if (bounds == shown.Placed || bounds.Width <= 0)
             return;
-        open[id] = (shown.Window, bounds);
+        (shown.Placed, shown.Before, shown.MovedAt) = (bounds, PlaceOf(id), services.Clock.GetLocalNow());
         SetPlace(id, PlaceOf(id)! with { X = bounds.X, Y = bounds.Y, Width = bounds.Width, Height = bounds.Height });
     }
 
@@ -317,19 +342,42 @@ public sealed class NotesApp : IDeckApp
     {
         foreach (var (id, shown) in open.ToList())
         {
-            CommitWindow(id);
+            // Windows moves notes off a monitor that goes away, and that is not where the user put them.
+            shown.Window.Commit();
+            if (shown.Before is { } before && services.Clock.GetLocalNow() - shown.MovedAt < MoveSettles
+                && !IsReachable(before.Rect()) && IsReachable(PlaceOf(id)!.Rect()))
+                SetPlace(id, PlaceOf(id)! with { X = before.X, Y = before.Y, Width = before.Width, Height = before.Height });
+            shown.Before = null;
             var place = PlaceOf(id)!;
             shown.Window.Place(NotePlacement.Fit(place.Rect(), services.Monitors.Current), place.OnTop);
-            open[id] = (shown.Window, shown.Window.Bounds);
+            shown.Placed = shown.Window.Bounds;
         }
     }
 
-    private NotePlace? PlaceOf(string id) => services.Layout.Current.Notes.GetValueOrDefault(id);
+    private bool IsReachable(PixelRect place) => NotePlacement.Fit(place, services.Monitors.Current) == place;
+
+    private NotePlace? PlaceOf(string id) => places.GetValueOrDefault(id);
 
     private void SetPlace(string id, NotePlace place)
     {
-        if (PlaceOf(id) != place)
-            services.Layout.Update(l => l with { Notes = new(l.Notes) { [id] = place } });
+        if (PlaceOf(id) == place)
+            return;
+        places = new(places) { [id] = place };
+        SavePlaces();
+    }
+
+    /// <summary>Where notes sit matters less than the notes, so a failure here never stops anything. The next tick tries again.</summary>
+    private void SavePlaces()
+    {
+        try
+        {
+            services.Layout.Update(l => l with { Notes = places });
+            placesUnsaved = false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            placesUnsaved = true;
+        }
     }
 
     /// <summary>In the middle of the screen in use, a step away from any note already there.</summary>

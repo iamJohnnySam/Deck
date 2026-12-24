@@ -35,6 +35,7 @@ public sealed partial class NoteViewModel : ObservableObject
     private readonly NoteStore store;
     private readonly TimeProvider clock;
     private bool isSaving;
+    private bool isFilling;
     private string? refusedTime;
 
     public NoteViewModel(NoteStore store, string id, TimeProvider clock)
@@ -42,6 +43,10 @@ public sealed partial class NoteViewModel : ObservableObject
         (this.store, this.clock, Note) = (store, clock, store.Find(id)!);
         FillItems();
     }
+
+    /// <summary>True for a reminder that is due and not answered.</summary>
+    [ObservableProperty]
+    public partial bool IsWaiting { get; set; }
 
     public Note Note { get; private set; }
     public string Id => Note.Id;
@@ -87,7 +92,7 @@ public sealed partial class NoteViewModel : ObservableObject
         get => Note.Due?.Date;
         set
         {
-            if (value is { } date)
+            if (value is { } date && date.Date != Note.Due?.Date)
                 SetDue(date.Date + (Note.Due?.TimeOfDay ?? default), Note.Repeat);
         }
     }
@@ -101,7 +106,10 @@ public sealed partial class NoteViewModel : ObservableObject
             if (DateTime.TryParse(value, CultureInfo.CurrentCulture, DateTimeStyles.NoCurrentDateDefault, out var time) && time.Date == default)
             {
                 refusedTime = null;
-                SetDue((Note.Due?.Date ?? clock.GetLocalNow().Date) + time.TimeOfDay, Note.Repeat);
+                if (Note.Due is null)
+                    SetDue(clock.GetLocalNow().Date + time.TimeOfDay, Note.Repeat);
+                else if (time.ToString("t", CultureInfo.CurrentCulture) != Note.Due.Value.ToString("t", CultureInfo.CurrentCulture))
+                    ChangeDue(n => Reminders.SetTime(n, time.TimeOfDay));
             }
             else
             {
@@ -127,7 +135,11 @@ public sealed partial class NoteViewModel : ObservableObject
 
     public string DueState => Note.IsDone ? "Done" : Note.SnoozedUntil is { } until ? $"Snoozed until {until.ToLocalTime():t}" : "";
 
-    public void SaveItems() => Save(n => n with { Items = [.. Items.Select(i => new CheckItem(i.Text, i.IsDone))] });
+    public void SaveItems()
+    {
+        if (!isFilling)
+            Save(n => n with { Items = [.. Items.Select(i => new CheckItem(i.Text, i.IsDone))] });
+    }
 
     /// <summary>Adds an empty line after this one, or at the end.</summary>
     public CheckItemViewModel AddItem(CheckItemViewModel? after = null)
@@ -144,6 +156,21 @@ public sealed partial class NoteViewModel : ObservableObject
         Items.Remove(item);
         SaveItems();
     }
+
+    /// <summary>Adds pasted lines after this one, without the empty ones. Returns the last.</summary>
+    public CheckItemViewModel AddLines(CheckItemViewModel after, IEnumerable<string> lines)
+    {
+        foreach (var line in lines.Select(l => l.Trim()).Where(l => l.Length > 0))
+        {
+            var item = new CheckItemViewModel(this, new(line));
+            Items.Insert(Items.IndexOf(after) + 1, item);
+            after = item;
+        }
+
+        SaveItems();
+        return after;
+    }
+
 
     public void MoveItem(CheckItemViewModel item, int index)
     {
@@ -169,9 +196,11 @@ public sealed partial class NoteViewModel : ObservableObject
         Replaced?.Invoke();
     }
 
-    private void SetDue(DateTime start, Repeat repeat)
+    private void SetDue(DateTime start, Repeat repeat) => ChangeDue(n => Reminders.Set(n, start, repeat));
+
+    private void ChangeDue(Func<Note, Note> change)
     {
-        Save(n => Reminders.Set(n, start, repeat));
+        Save(change);
         OnPropertyChanged(nameof(DueDate));
         OnPropertyChanged(nameof(DueTime));
         OnPropertyChanged(nameof(RepeatLabel));
@@ -198,8 +227,20 @@ public sealed partial class NoteViewModel : ObservableObject
 
     private void FillItems()
     {
-        Items.Clear();
-        foreach (var item in Note.Items)
-            Items.Add(new(this, item));
+        // Lines stay the same objects, so the one being typed in keeps the keyboard.
+        isFilling = true;
+        for (var i = 0; i < Note.Items.Count; i++)
+        {
+            if (i == Items.Count)
+                Items.Add(new(this, Note.Items[i]));
+            else
+                (Items[i].Text, Items[i].IsDone) = (Note.Items[i].Text, Note.Items[i].IsDone);
+        }
+
+        while (Items.Count > Note.Items.Count)
+            Items.RemoveAt(Items.Count - 1);
+        foreach (var item in Items)
+            item.ShowAgain();
+        isFilling = false;
     }
 }

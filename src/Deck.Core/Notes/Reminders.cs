@@ -3,8 +3,16 @@ namespace Deck.Core.Notes;
 /// <summary>When reminders are due. Times are what the clock on the wall shows, so 9:00 stays 9:00 when the clocks change.</summary>
 public static class Reminders
 {
-    public static Note Set(Note note, DateTime start, Repeat repeat) =>
-        note with { Start = start, Due = start, Repeat = repeat, SnoozedUntil = null, IsDone = false };
+    public static Note Set(Note note, DateTime start, Repeat repeat)
+    {
+        while (repeat == Repeat.Weekdays && start.DayOfWeek is (DayOfWeek.Saturday or DayOfWeek.Sunday))
+            start = start.AddDays(1);
+        return note with { Start = start, Due = start, Repeat = repeat, SnoozedUntil = null, IsDone = false };
+    }
+
+    /// <summary>Changes the time of day only, so a monthly 31st stays the 31st even while a shorter month is next.</summary>
+    public static Note SetTime(Note note, TimeSpan time) =>
+        note with { Start = note.Start?.Date + time, Due = note.Due?.Date + time, SnoozedUntil = null, IsDone = false };
 
     /// <summary>Stays true until it is done or snoozed, so nothing missed is lost.</summary>
     public static bool IsDue(Note note, DateTimeOffset now) =>

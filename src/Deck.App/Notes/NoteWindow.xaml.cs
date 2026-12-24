@@ -49,7 +49,10 @@ public sealed partial class NoteWindow : Window, INoteWindow
             if (NotKept.Contains(e.Command))
                 (e.CanExecute, e.Handled) = (false, true);
         });
+        DataObject.AddPastingHandler(Lines, OnPasteLines);
         PreviewKeyDown += OnShortcut;
+        // It has no taskbar button to bring it back with.
+        StateChanged += (_, _) => WindowState = WindowState.Normal;
         Activated += (_, _) => ShowFormats();
         Deactivated += (_, _) => ShowFormats();
         model.Replaced += OnReplaced;
@@ -59,6 +62,8 @@ public sealed partial class NoteWindow : Window, INoteWindow
 
         handle = new WindowInteropHelper(this).EnsureHandle();
         NativeMethods.SetWindowLong(handle, NativeMethods.GwlExStyle, NativeMethods.GetWindowLong(handle, NativeMethods.GwlExStyle) | NativeMethods.WsExToolWindow);
+        NativeMethods.SetWindowLong(handle, NativeMethods.GwlStyle,
+            NativeMethods.GetWindowLong(handle, NativeMethods.GwlStyle) & ~(nint)(NativeMethods.WsMinimizeBox | NativeMethods.WsMaximizeBox));
     }
 
     public NoteViewModel Model { get; }
@@ -79,7 +84,11 @@ public sealed partial class NoteWindow : Window, INoteWindow
         ShowActivated = takeFocus;
         Show();
         if (!takeFocus)
+        {
+            NativeMethods.SetWindowPos(handle, 0, 0, 0, 0, 0, NativeMethods.SwpNoActivate | NativeMethods.SwpNoSize | NativeMethods.SwpNoMove);
             return;
+        }
+
         Activate();
         if (Model.IsChecklist)
             FocusLine(Model.Items.LastOrDefault() ?? Model.AddItem());
@@ -126,7 +135,9 @@ public sealed partial class NoteWindow : Window, INoteWindow
     private void ShowText()
     {
         isLoading = true;
+        var caret = Words.Document.ContentStart.GetOffsetToPosition(Words.CaretPosition);
         Words.Document = NoteText.ToDocument(Model.Text);
+        Words.CaretPosition = Words.Document.ContentStart.GetPositionAtOffset(caret) ?? Words.Document.ContentEnd;
         isLoading = false;
         ShowFont();
     }
@@ -194,6 +205,8 @@ public sealed partial class NoteWindow : Window, INoteWindow
         selection.ApplyPropertyValue(Inline.TextDecorationsProperty, next);
     }
 
+    private void OnDone(object sender, RoutedEventArgs e) => app.Done(Model.Id);
+    private void OnSnooze(object sender, RoutedEventArgs e) => app.Snooze(Model.Id);
     private void OnStrike(object sender, RoutedEventArgs e) => Strike();
     private void OnNew(object sender, RoutedEventArgs e) => app.New(Model.Note.Kind);
     private void OnHide(object sender, RoutedEventArgs e) => app.Hide(Model.Id);
@@ -211,7 +224,13 @@ public sealed partial class NoteWindow : Window, INoteWindow
 
     private void OnMenuOpened(object sender, RoutedEventArgs e)
     {
-        var items = ((ContextMenu)sender).Items.OfType<MenuItem>().ToDictionary(i => i.Header as string ?? "");
+        var items = ((ContextMenu)sender).Items.OfType<MenuItem>().Where(i => i.Header is string).DistinctBy(i => i.Header).ToDictionary(i => (string)i.Header);
+        foreach (var item in ((ContextMenu)sender).Items.OfType<FrameworkElement>())
+        {
+            if (item is Separator { Tag: "Answer" } or MenuItem { Header: "Done" or "Snooze" })
+                item.Visibility = Model.IsWaiting ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         items["Stay on top"].IsChecked = app.IsOnTop(Model.Id);
         items["Hide ticked lines"].IsChecked = Model.HideDone;
         items["Hide ticked lines"].Visibility = Model.IsChecklist ? Visibility.Visible : Visibility.Collapsed;
@@ -266,6 +285,19 @@ public sealed partial class NoteWindow : Window, INoteWindow
         }
 
         e.Handled = true;
+    }
+
+    /// <summary>A line holds one line of text, so more of them become lines of their own instead of being dropped.</summary>
+    private void OnPasteLines(object sender, DataObjectPastingEventArgs e)
+    {
+        if (e.OriginalSource is not TextBox box || e.SourceDataObject.GetData(DataFormats.UnicodeText) is not string text)
+            return;
+        var lines = text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        if (lines.Count < 2)
+            return;
+        e.CancelCommand();
+        box.SelectedText = lines[0];
+        FocusLine(Model.AddLines(LineOf(box), lines.Skip(1)));
     }
 
     private void OnDragLine(object sender, DragDeltaEventArgs e)
