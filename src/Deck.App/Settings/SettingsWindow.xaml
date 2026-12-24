@@ -3,7 +3,7 @@
               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
               xmlns:s="clr-namespace:Deck.App.Settings"
               xmlns:themes="clr-namespace:Deck.App.Themes"
-              Title="Deck settings" Width="820" Height="600" MinWidth="660" MinHeight="420">
+              Title="Deck settings" Width="820" Height="600" MinWidth="740" MinHeight="420">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -214,7 +214,7 @@
 
                 <StackPanel>
                     <TextBlock Style="{StaticResource PageTitle}" Text="Apps" />
-                    <TextBlock Style="{StaticResource Hint}" Text="No apps yet. They will be listed here as they are added.">
+                    <TextBlock Style="{StaticResource Hint}" Text="No apps yet. Add one below, or ask any AI to make one for you.">
                         <TextBlock.Visibility>
                             <Binding Path="HasApps" Converter="{x:Static s:HiddenWhen.Instance}" />
                         </TextBlock.Visibility>
@@ -222,10 +222,12 @@
                     <ItemsControl ItemsSource="{Binding Apps}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <HeaderedContentControl Style="{StaticResource Row}" Header="{Binding Name}">
+                                <HeaderedContentControl Style="{StaticResource Row}" Header="{Binding Name}" Tag="{Binding About}">
                                     <DockPanel>
                                         <Button DockPanel.Dock="Right" Content="Settings..." Command="{Binding OpenSettingsCommand}" />
-                                        <StackPanel Orientation="Horizontal">
+                                        <Button DockPanel.Dock="Right" Content="Remove..." Margin="0,0,8,0" Command="{Binding RemoveCommand}"
+                                                Visibility="{Binding IsAdded, Converter={StaticResource ShowWhen}}" />
+                                        <StackPanel>
                                             <CheckBox Content="On" IsChecked="{Binding IsOn}" />
                                             <CheckBox Content="Show on toolbar" IsChecked="{Binding IsShown}" />
                                         </StackPanel>
@@ -234,6 +236,14 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <TextBlock Style="{StaticResource Error}" Margin="0,12,0,0" Text="{Binding UnreadableApps, TargetNullValue=''}" />
+                    <TextBlock Style="{StaticResource Label}" Margin="0,16,0,8" Text="Add an app" />
+                    <WrapPanel>
+                        <Button Content="From a zip file..." Margin="0,0,8,8" Click="OnAddZip" />
+                        <Button Content="From a folder..." Margin="0,0,8,8" Click="OnAddFolder" />
+                        <Button Content="How to make one" Margin="0,0,0,8" Click="OnShowGuide" />
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Hint}" Text="You will see what the app asks for before anything is added." />
                 </StackPanel>
 
                 <StackPanel>

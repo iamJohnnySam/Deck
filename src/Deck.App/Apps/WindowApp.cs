@@ -93,7 +93,8 @@ public sealed class WindowApp(InstalledApp app, WindowServices deck) : IDeckApp,
         followed = settings;
         settings.Changed += _ =>
         {
-            if (followed == settings)
+            // Removing the app's data deletes the file, and a later change must not bring it back.
+            if (followed == settings && File.Exists(SettingsFile))
                 WriteSettings(settings);
         };
     }

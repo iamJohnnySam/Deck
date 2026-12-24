@@ -23,6 +23,9 @@ public sealed class FakeWindows : IWindowService
     public void OpenSettings() => Opened.Add("settings");
     public void OpenAppSettings(string appId) => Opened.Add($"app:{appId}");
     public void OpenPinSettings(string pinId) => Opened.Add($"pin:{pinId}");
+    public void AddApp(string path) => Opened.Add($"add:{path}");
+    public void ApproveApp(string appId) => Opened.Add($"approve:{appId}");
+    public void RemoveApp(string appId) => Opened.Add($"remove:{appId}");
 }
 
 public sealed class ToolbarViewModelTests : IDisposable
@@ -130,6 +133,17 @@ public sealed class ToolbarViewModelTests : IDisposable
         Assert.Null(vm.Panel);
         Assert.Equal(problem, vm.Message);
         Assert.Equal(problem is null ? 2 : 0, closeRequests);
+    }
+
+    [Fact]
+    public void Removing_from_the_menu_asks_first()
+    {
+        catalog.Put(new FakeApp("extra", kind: AppKind.Panel));
+        catalog.Approve("extra");
+        var item = vm.Apps.Single(a => a.Id == "extra");
+        vm.RunMenu(item, item.Menu.Single(m => m.Command == MenuCommand.Remove));
+        Assert.Equal(["remove:extra"], windows.Opened);
+        Assert.Contains(vm.Apps, a => a.Id == "extra");
     }
 
     [Fact]

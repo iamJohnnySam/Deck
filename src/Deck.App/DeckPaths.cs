@@ -8,6 +8,10 @@ public sealed record DeckPaths(string Root)
 
     public string Data => Path.Combine(Root, "data");
     public string AppsLocal => Path.Combine(Root, "apps-local");
+
+    /// <summary>The settings files that window apps read.</summary>
+    public string AppsLive => Path.Combine(Root, "apps-live");
+
     public string Logs => Path.Combine(Root, "logs");
     public string Baseline => Path.Combine(Root, "sync-baseline.json");
 }

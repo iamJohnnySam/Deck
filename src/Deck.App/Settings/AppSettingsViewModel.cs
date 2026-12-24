@@ -121,6 +121,10 @@ public sealed partial class AppSettingsViewModel : ObservableObject, IDisposable
     public string Title => $"{app.Name} settings";
     public string Name => app.Name;
     public string DefaultIcon => app.Icon;
+    public string? About => app.About;
+
+    /// <summary>What the user agreed to when the app was added.</summary>
+    public string? Agreed => app.Kind == AppKind.BuiltIn ? null : app.Asks.Count == 0 ? "Nothing" : string.Join(Environment.NewLine, AppAsk.Describe(app));
     public IReadOnlyList<SettingEditorViewModel> Editors { get; }
 
     public string? Notice => settings.DamagedCopyPath is { } copy

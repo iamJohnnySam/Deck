@@ -16,8 +16,12 @@ public sealed partial record AppManifest(
     public AppDescriptor Describe(string folder) => new(Id, Name, Kind, "\uEA86", Actions, Settings)
     {
         Asks = [.. Kind == AppKind.Window ? ["program"] : Array.Empty<string>(), .. Permissions, .. Network.Select(h => $"host:{h}")],
+        Version = Version,
+        About = Author.Length == 0 ? $"Version {Version}" : $"Version {Version} by {Author}",
         IconFile = Icon is null ? null : Path.Combine(folder, Icon),
     };
+
+    public string UpdateFrom(string oldVersion) => $"Version {oldVersion} to {Version}" + (Author.Length == 0 ? "" : $", by {Author}");
 
     /// <summary>Returns null when anything is wrong, with every problem listed so an author can fix them together.</summary>
     public static AppManifest? Parse(string json, out IReadOnlyList<string> problems)

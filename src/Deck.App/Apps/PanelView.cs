@@ -75,6 +75,9 @@ public sealed class PanelView : Grid, IDisposable
                 return;
             var options = environment.CreateCoreWebView2ControllerOptions();
             options.ProfileName = app.Manifest.Id;
+
+            // Only deck.storage lasts, so removing an app or its data leaves nothing in the browser.
+            options.IsInPrivateModeEnabled = true;
             await view.EnsureCoreWebView2Async(environment, options);
             if (view != web)
                 return;

@@ -19,8 +19,13 @@ public sealed class AppLibrary
     }
 
     /// <summary>Apps that can be read. A broken one is left out, so it cannot stop the others.</summary>
-    public IReadOnlyList<InstalledApp> All =>
-        !Directory.Exists(root) ? [] : [.. Directory.GetDirectories(root).Order().Select(Read).OfType<InstalledApp>()];
+    public IReadOnlyList<InstalledApp> All => [.. Folders.Select(Read).OfType<InstalledApp>()];
+
+    /// <summary>The ids of installed apps that cannot be read.</summary>
+    public IReadOnlyList<string> Unreadable => [.. Folders.Where(f => Read(f) is null).Select(f => Path.GetFileName(f))];
+
+    private IEnumerable<string> Folders =>
+        !Directory.Exists(root) ? [] : Directory.GetDirectories(root).Where(f => !Path.GetFileName(f).StartsWith('.')).Order();
 
     /// <summary>Installs or updates. If it fails, the version that was there stays.</summary>
     public InstalledApp Install(AppPackage package)

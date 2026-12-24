@@ -115,9 +115,14 @@ public sealed class AppSettings
         synced.Save(SyncedFile, new Dictionary<string, JsonElement>());
         local.Save(LocalFile, new Dictionary<string, JsonElement>());
         (syncedValues, localValues) = ([], []);
+        DeleteSecrets();
+        RaiseAllChanged();
+    }
+
+    public void DeleteSecrets()
+    {
         foreach (var secret in app.Settings.Where(s => s.Type == SettingType.Secret))
             secrets?.Delete(app.Id, secret.Key);
-        RaiseAllChanged();
     }
 
     /// <summary>Reads the files again, for example after a sync.</summary>

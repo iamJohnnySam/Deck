@@ -2,7 +2,7 @@
 
 A Windows toolbar that waits at the edge of every monitor and slides out when you want it.
 
-> Early development. The toolbar, pins, themes and settings work. The auto clicker, mouse mover, sticky notes and add-on apps are still to come.
+> Early development. The toolbar, pins, themes, settings and added apps work. The auto clicker, mouse mover and sticky notes are still to come.
 
 ![Deck's appearance settings, showing the Web theme and the other colour themes](docs/images/settings.png)
 
@@ -11,9 +11,16 @@ A Windows toolbar that waits at the edge of every monitor and slides out when yo
 - **Opens from any monitor.** Rest the pointer on the screen edge, or press Ctrl+Alt+D. It is the same toolbar everywhere.
 - **Stays out of the way.** Opening by mouse never takes keyboard focus. Pressing or dragging at the edge, such as on a scrollbar, does not open it, and neither does the mouse over a full-screen app.
 - **Pins** programs, files, folders and links. Add them with **+**, or turn on **Keep open** and drag them in.
+- **Apps you can add.** Make one yourself, or ask any AI to make one with [this guide](docs/BUILD_AN_APP.md). You see what an app asks for before it is added.
 - **Eleven themes**, from colour gradients to matte patterns, each in light or dark, with your own accent colour on top.
 - **Settings for each item.** Right-click it and choose Settings.
 - **Follows you between PCs.** Choose a synced folder, such as Google Drive or OneDrive, and your look and app settings go with you.
+
+## Add an app
+
+Open **Settings > Apps** and choose a zip file or a folder. Try the two in [samples](samples) first.
+
+There are two kinds. A **panel** app is a web page inside Deck that can only save data, show notifications, open links or reach the internet if it says so first. A **window** app is an ordinary program with no such limits, so add one only if you trust where it came from.
 
 ## Build and run
 
@@ -46,6 +53,8 @@ Checks that need a real screen are listed in [docs/manual-checks.md](docs/manual
 | What | Where |
 |---|---|
 | Look and app settings | Your save folder (`Documents\Deck` unless you change it), with a working copy in `%LOCALAPPDATA%\Deck\data` |
+| Added apps | `%LOCALAPPDATA%\Deck\apps`, on this PC only |
+| Passwords and keys for apps | Windows Credential Manager, on this PC only |
 | Pins, shortcuts, side and monitor choices | `%LOCALAPPDATA%\Deck\machine.json`, on this PC only |
 | Logs | `%LOCALAPPDATA%\Deck\logs` |
 

@@ -30,15 +30,46 @@ public sealed class WindowAppTests : IDisposable
         settings = new(app.Descriptor, store, store, secrets);
     }
 
-    public void Dispose() => folder.Dispose();
+    public void Dispose()
+    {
+        // The script may take a moment to finish and let go of its folder.
+        SpinWait.SpinUntil(() =>
+        {
+            try
+            {
+                if (Directory.Exists(folder["app"]))
+                    Directory.Delete(folder["app"], recursive: true);
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+        }, 5000);
+        folder.Dispose();
+    }
 
     private string[] Output()
     {
         var file = folder["data dir/apps/hello/out.txt"];
-        Assert.True(SpinWait.SpinUntil(() => File.Exists(file), 5000), "The app did not run.");
-        var lines = File.ReadAllLines(file);
-        File.Delete(file);
-        return lines;
+        string[]? lines = null;
+
+        // The script may still hold the file for a moment after it appears.
+        var ran = SpinWait.SpinUntil(() =>
+        {
+            try
+            {
+                lines = File.ReadAllLines(file);
+                File.Delete(file);
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+        }, 5000);
+        Assert.True(ran, "The app did not run.");
+        return lines!;
     }
 
     private JsonNode Live() => JsonNode.Parse(folder.Read("live/hello.json"))!;
@@ -75,6 +106,16 @@ public sealed class WindowAppTests : IDisposable
         Output();
         settings.TrySet("who", SettingDefinition.Json("everyone"), out _);
         Assert.Equal("everyone", (string?)Live()["who"]);
+    }
+
+    [Fact]
+    public void Deleted_settings_file_is_not_written_again_by_a_later_change()
+    {
+        app.Launch(settings, null);
+        Output();
+        File.Delete(folder["live/hello.json"]);
+        settings.TrySet("who", SettingDefinition.Json("everyone"), out _);
+        Assert.False(folder.Has("live/hello.json"));
     }
 
     [Fact]

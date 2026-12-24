@@ -97,7 +97,15 @@ Right-clicking any icon on the strip opens a menu for that app. The Menu key and
 
 **Auto clicker.** Left, right or middle; single or double; interval from 10 ms; at the pointer or a fixed point; until stopped or after a set number of clicks. Starting from the panel counts down 3 seconds so it does not click Deck itself.
 
-**Mouse mover.** After a chosen idle time, moves the pointer a few pixels and back. Any real mouse or keyboard use resets the wait.
+**Mouse mover.** After a chosen idle time, moves the pointer a few pixels and back. Any real mouse or keyboard use resets the wait. Its settings:
+
+- Wait: fixed, or a random time between two limits.
+- Movement: distance, direction or pattern, and speed, or "without visible movement", which only resets Windows' idle time.
+- Optional extras after each move: a click or a scroll. Both are off by default.
+- When it may run: days and hours, with a pause while on battery.
+- Start by itself when Deck starts. Off by default.
+
+Running programs or scripts on a timer is left out: that is a job for an added app.
 
 **Both** show a visible running indicator, stop when Windows locks, and stop with one shortcut (default Ctrl+Alt+S). If that shortcut cannot be registered, neither tool will start until another is chosen. Windows does not let a normal program click inside programs running as administrator; Deck says so and does not ask for administrator rights.
 

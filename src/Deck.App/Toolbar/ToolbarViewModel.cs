@@ -126,6 +126,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
             case MenuCommand.Settings: windows.OpenAppSettings(item.Id); break;
             case MenuCommand.Hide: catalog.SetHidden(item.Id, true); break;
             case MenuCommand.TurnOff: catalog.SetEnabled(item.Id, false); break;
+            case MenuCommand.Remove: windows.RemoveApp(item.Id); break;
             case MenuCommand.OpenLocation: UsePin(item.Id, launcher.OpenLocation); break;
             case MenuCommand.Unpin: machine.Update(m => m with { Pins = [.. m.Pins.Where(p => p.Id != item.Id)] }); break;
         }

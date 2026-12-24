@@ -17,6 +17,11 @@ public sealed partial record AppDescriptor(
     /// <summary>Everything the user must agree to before the app may run. Empty for Deck's own tools.</summary>
     public IReadOnlyList<string> Asks { get; init; } = [];
 
+    public string Version { get; init; } = "";
+
+    /// <summary>Its version and author, for an added app.</summary>
+    public string? About { get; init; }
+
     /// <summary>The app's own picture, used instead of the font icon.</summary>
     public string? IconFile { get; init; }
 

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Deck.App.Apps;
 using Deck.App.Platform;
 using Deck.Core.Apps;
 using Deck.Core.Edge;
@@ -35,7 +36,14 @@ public sealed partial class AppRow(AppDescriptor app, AppCatalog catalog, IWindo
     public bool IsOn
     {
         get => catalog.IsOn(Id);
-        set { catalog.SetEnabled(Id, value); OnPropertyChanged(); }
+        set
+        {
+            if (value && NeedsApproval)
+                windows.ApproveApp(Id);
+            else
+                catalog.SetEnabled(Id, value);
+            OnPropertyChanged();
+        }
     }
 
     public bool IsShown
@@ -43,6 +51,15 @@ public sealed partial class AppRow(AppDescriptor app, AppCatalog catalog, IWindo
         get => !catalog.StateOf(Id).Hidden;
         set { catalog.SetHidden(Id, !value); OnPropertyChanged(); }
     }
+
+    public bool IsAdded => app.Kind != AppKind.BuiltIn;
+    public bool NeedsApproval => catalog.NeedsApproval(Id);
+    public string? About => app.About;
+
+    public void Refresh() => OnPropertyChanged(string.Empty);
+
+    [RelayCommand]
+    private void Remove() => windows.RemoveApp(Id);
 
     [RelayCommand]
     private void OpenSettings() => windows.OpenAppSettings(Id);
@@ -69,6 +86,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly IWindowService windows;
     private readonly string? workingCopy;
     private readonly AppCatalog catalog;
+    private readonly AppManager? manager;
     private IReadOnlyList<IDeckApp> listedApps = [];
 
     public SettingsViewModel(
@@ -78,11 +96,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ShortcutManager shortcuts,
         IWindowService windows,
         IReadOnlyList<MonitorInfo> monitors,
-        string? workingCopy = null)
+        string? workingCopy = null,
+        AppManager? manager = null)
     {
         (this.machine, this.appearance, this.shortcuts, this.windows, this.workingCopy) = (machine, appearance, shortcuts, windows, workingCopy);
         Monitors = [.. monitors.Select((m, i) => new MonitorRow(m, i + 1, machine))];
         this.catalog = catalog;
+        this.manager = manager;
         ListApps();
         catalog.Changed += ListApps;
         machine.Changed += RefreshAll;
@@ -100,6 +120,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public partial IReadOnlyList<AppRow> Apps { get; private set; } = [];
 
     public bool HasApps => Apps.Count > 0;
+
+    public string? UnreadableApps => manager?.Unreadable is { Count: > 0 } names
+        ? $"These added apps are damaged: {string.Join(", ", names)}. Add them again to repair them."
+        : null;
+
+    public void AddApp(string path) => windows.AddApp(path);
     public IReadOnlyList<PinRow> Pins => [.. machine.Current.Pins.Select(p => new PinRow(p, machine, windows))];
     public bool HasPins => machine.Current.Pins.Count > 0;
 
@@ -249,8 +275,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private void ListApps()
     {
         if (listedApps.SequenceEqual(catalog.All))
+        {
+            foreach (var row in Apps)
+                row.Refresh();
             return;
+        }
+
         listedApps = catalog.All;
+        OnPropertyChanged(nameof(UnreadableApps));
         Apps = [.. listedApps.Select(a => new AppRow(a.Descriptor, catalog, windows))];
     }
 

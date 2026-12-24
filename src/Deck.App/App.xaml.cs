@@ -104,6 +104,7 @@ public sealed partial class App : Application
         var launcher = new ItemLauncher();
         ShortcutManager? shortcuts = null;
         WindowService? windows = null;
+        AppManager? manager = null;
         windows = new WindowService(CreateWindow);
         var viewModel = new ToolbarViewModel(catalog, appSettings, machine, launcher, windows);
         var window = new ToolbarWindow(viewModel, appearance);
@@ -137,9 +138,17 @@ public sealed partial class App : Application
         disposables.Push(tray);
         var panels = new PanelServices(new PanelBrowser(Path.Combine(paths.Root, "webview")), dataStore, theme, launcher, tray.Tell, clock, log);
         var library = new AppLibrary(Path.Combine(paths.Root, "apps"));
-        var programs = new WindowServices(paths.Data, Path.Combine(paths.Root, "apps-live"), secretPrefix, () => (theme.IsDark ? "dark" : "light", appearance.Current.Accent));
-        foreach (var added in library.All.Where(a => catalog.All.All(own => own.Descriptor.Id != a.Manifest.Id)))
-            catalog.Put(Create(added));
+        var programs = new WindowServices(paths.Data, paths.AppsLive, secretPrefix, () => (theme.IsDark ? "dark" : "light", appearance.Current.Accent));
+        manager = new AppManager(library, catalog, appSettings, folderSync, paths, Create);
+        manager.LoadInstalled();
+        var known = catalog.All;
+        catalog.Changed += () =>
+        {
+            foreach (var gone in known.Except(catalog.All))
+                windows.CloseFor(gone.Descriptor.Id);
+            known = catalog.All;
+            sync.RequestSoon();
+        };
 
         IDeckApp Create(InstalledApp added) => added.Manifest.Kind == AppKind.Window ? new WindowApp(added, programs) : new PanelApp(added, panels);
 
@@ -207,8 +216,17 @@ public sealed partial class App : Application
             {
                 ["app", var id] => AppWindow(catalog.All.First(a => a.Descriptor.Id == id).Descriptor),
                 ["pin", var id] => new PinSettingsWindow(new(id, machine)),
+                ["add", var path] => new AppReviewWindow(AppReviewViewModel.ForAdding(manager!, path)),
+                ["approve", var id] => new AppReviewWindow(AppReviewViewModel.ForApproval(manager!, id)),
+                ["remove", var id] => new AppReviewWindow(AppReviewViewModel.ForRemoval(manager!, id)),
                 _ => MainWindow(),
             };
+            if (created is AppReviewWindow && Windows.OfType<SettingsWindow>().FirstOrDefault(w => w.IsVisible) is { } behind)
+            {
+                created.Owner = behind;
+                created.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            }
+
             void Match() => created.MatchTitleBar(theme.IsDark);
             Match();
             theme.Applied += Match;
@@ -220,7 +238,7 @@ public sealed partial class App : Application
 
         SettingsWindow MainWindow()
         {
-            var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root);
+            var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root, manager);
             if (sync.Last is { } last)
                 settings.ShowSync(last);
             sync.Finished += settings.ShowSync;

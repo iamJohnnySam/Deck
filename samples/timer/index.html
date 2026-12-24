@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Timer</title>
+  <style>
+    body { margin: 0; font: 14px "Segoe UI", sans-serif; background: var(--deck-background); color: var(--deck-ink); }
+    #left { font-size: 56px; font-weight: 600; font-variant-numeric: tabular-nums; margin: 8px 0 12px; }
+    #track { height: 6px; border-radius: 3px; background: var(--deck-line); overflow: hidden; margin-bottom: 20px; }
+    #done { height: 100%; width: 0; background: var(--deck-accent); }
+    button { font: inherit; padding: 8px 18px; margin-right: 8px; border-radius: 6px; border: 1px solid var(--deck-line); background: transparent; color: inherit; }
+    button.main { background: var(--deck-accent); color: var(--deck-on-accent); border-color: transparent; }
+    button:focus-visible { outline: 2px solid var(--deck-ink); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <div id="left" role="timer">--:--</div>
+  <div id="track"><div id="done"></div></div>
+  <button id="toggle" class="main">Start</button>
+  <button id="reset">Reset</button>
+  <script src="timer.js"></script>
+</body>
+</html>

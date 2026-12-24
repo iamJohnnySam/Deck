@@ -101,6 +101,46 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void App_that_needs_approval_is_reviewed_before_it_turns_on()
+    {
+        using var vm = Main_();
+        catalog.Put(new FakeApp("extra", kind: AppKind.Panel));
+        var row = vm.Apps.Single(a => a.Id == "extra");
+        Assert.True(row.NeedsApproval);
+        Assert.True(row.IsAdded);
+        row.IsOn = true;
+        Assert.False(row.IsOn);
+        Assert.Equal(["approve:extra"], windows.Opened);
+
+        List<string?> changed = [];
+        row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        catalog.Approve("extra");
+        Assert.Same(row, vm.Apps.Single(a => a.Id == "extra"));
+        Assert.NotEmpty(changed);
+        Assert.Equal((true, false), (row.IsOn, row.NeedsApproval));
+        row.IsOn = false;
+        Assert.False(catalog.IsOn("extra"));
+        row.RemoveCommand.Execute(null);
+        Assert.Equal("remove:extra", windows.Opened[^1]);
+        Assert.False(vm.Apps.Single(a => a.Id == "clock").IsAdded);
+    }
+
+    [Fact]
+    public void Windows_of_a_removed_app_are_closed()
+    {
+        var made = new List<FakeWindow>();
+        var service = new WindowService(key => { made.Add(new(key)); return made[^1]; });
+        service.OpenAppSettings("clock");
+        service.ApproveApp("clock");
+        service.OpenAppSettings("timer");
+        service.AddApp(@"C:\apps\x.zip");
+        service.RemoveApp("clock");
+        Assert.Equal(["app:clock", "approve:clock", "app:timer", @"add:C:\apps\x.zip", "remove:clock"], made.Select(w => w.Key));
+        service.CloseFor("clock");
+        Assert.Equal(["app:clock", "approve:clock"], made.Where(w => w.IsClosed).Select(w => w.Key));
+    }
+
+    [Fact]
     public void App_list_follows_added_and_removed_apps()
     {
         using var vm = Main_();
@@ -340,6 +380,12 @@ public sealed class SettingsViewModelTests : IDisposable
         public int Shown { get; private set; }
         public event EventHandler? Closed;
         public void ShowInFront() => Shown++;
-        public void Close() => Closed?.Invoke(this, EventArgs.Empty);
+        public bool IsClosed { get; private set; }
+
+        public void Close()
+        {
+            IsClosed = true;
+            Closed?.Invoke(this, EventArgs.Empty);
+        }
     }
 }
