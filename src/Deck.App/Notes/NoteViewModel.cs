@@ -51,6 +51,9 @@ public sealed partial class NoteViewModel : ObservableObject
     public Note Note { get; private set; }
     public string Id => Note.Id;
     public bool IsChecklist => Note.Kind == NoteKind.Checklist;
+    public bool IsGitHub => Note.Kind == NoteKind.GitHub;
+    public GitHubNoteViewModel? GitHub { get; set; }
+    public string TitleHint => Note.Repository.Length > 0 ? Note.Repository : "Title";
     public bool IsReminder => Note.Kind == NoteKind.Reminder;
     public ObservableCollection<CheckItemViewModel> Items { get; } = [];
     public IReadOnlyList<string> Repeats { get; } = [.. RepeatLabels.Select(r => r.Label)];
@@ -171,6 +174,11 @@ public sealed partial class NoteViewModel : ObservableObject
         return after;
     }
 
+    public void SaveGitHub(Func<Note, Note> change)
+    {
+        Save(change);
+        OnPropertyChanged(nameof(TitleHint));
+    }
 
     public void MoveItem(CheckItemViewModel item, int index)
     {
@@ -193,6 +201,7 @@ public sealed partial class NoteViewModel : ObservableObject
         refusedTime = null;
         FillItems();
         OnPropertyChanged(string.Empty);
+        GitHub?.NoteChanged();
         Replaced?.Invoke();
     }
 

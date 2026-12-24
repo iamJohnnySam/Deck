@@ -93,6 +93,7 @@ public sealed partial class NotesPanelViewModel : ObservableObject, IDisposable
     {
         { DeletedAt: { } at } => $"Deleted {at.ToLocalTime():d}",
         { Kind: NoteKind.Checklist } => $"{note.Items.Count(i => i.IsDone)} of {note.Items.Count} done",
+        { Kind: NoteKind.GitHub, Repository.Length: > 0 } => note.Title.Length > 0 ? $"Issues in {note.Repository}" : "GitHub issues",
         { Kind: NoteKind.Reminder, IsDone: true } => "Done",
         { Kind: NoteKind.Reminder, Due: { } due } => $"{due:g}",
         _ => $"Changed {note.Changed.ToLocalTime():g}",

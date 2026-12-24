@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
 using Deck.App.Apps;
@@ -8,7 +9,9 @@ using Deck.App.Themes;
 using Deck.App.Toolbar;
 using Deck.App.Tools;
 using Deck.Core.Apps;
+using Deck.Core.GitHub;
 using Deck.Core.Notes;
+using Deck.Core.Pins;
 using Deck.Core.Settings;
 using Deck.Core.Storage;
 
@@ -110,17 +113,31 @@ public sealed partial class App : Application
         Tool[] tools = [new AutoClicker(toolServices), new MouseMover(toolServices)];
         TrayIcon? tray = null;
         WindowService? windows = null;
+        var launcher = new ItemLauncher();
+        var signIn = new GitHubSignIn(appSettings.For(NotesApp.Description), GitHubSignIn.AskCliAsync);
+        var web = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(10) })
+        {
+            Timeout = TimeSpan.FromSeconds(20),
+        };
+        disposables.Push(web);
+        var gitHub = new GitHubFeeds(new(web, signIn.TokenAsync, clock), signIn, new JsonFileStore(Path.Combine(paths.Root, "github"), clock), clock,
+            () => TimeSpan.FromMinutes(appSettings.For(NotesApp.Description).Get<double>("refresh")));
         notes = new NotesApp(new(
             new NoteStore(dataStore, folderSync, paths.Data, clock),
             new(machineStore, "notes-layout.json"),
-            monitors, pointer, clock, appSettings.For,
+            monitors, pointer, clock, gitHub,
+            address =>
+            {
+                if (launcher.Open(new("", "The issue", PinKind.Link, address)) is { } problem)
+                    tray!.Notify("Deck", problem);
+            },
+            appSettings.For,
             (model, app) => new NoteWindow(model, app, theme, () => windows!.OpenAppSettings(app.Descriptor.Id)),
             (title, text) => tray!.Tell(title, text),
             (title, text) => tray!.Notify(title, text)));
         sync.Finished += notes.AfterSync;
         IDeckApp[] builtIn = [notes, .. tools];
         var catalog = new AppCatalog(e.Args.Contains("--sample-app") ? [.. builtIn, new SampleApp()] : builtIn, machine);
-        var launcher = new ItemLauncher();
         ShortcutManager? shortcuts = null;
         AppManager? manager = null;
         windows = new WindowService(CreateWindow);

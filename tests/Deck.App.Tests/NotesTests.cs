@@ -69,7 +69,7 @@ public sealed class NotesAppTests : IDisposable
         var created = new NotesApp(new(
             new NoteStore(store, sync, folder["data"], clock),
             new(new JsonFileStore(folder.Path, clock), "notes-layout.json"),
-            screens, new Pointer(), clock, registry.For,
+            screens, new Pointer(), clock, null!, _ => { }, registry.For,
             (model, _) => windows[model.Id] = new FakeNote(model),
             (title, _) => told.Add(title), (title, _) => warned.Add(title)));
         created.Turn(true);

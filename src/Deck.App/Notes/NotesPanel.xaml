@@ -16,10 +16,11 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <DockPanel>
-        <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,10">
-            <Button Content="Note" HorizontalAlignment="Stretch" Margin="0,0,3,0" Command="{Binding NewCommand}" CommandParameter="Note" AutomationProperties.Name="New note" />
-            <Button Content="Checklist" HorizontalAlignment="Stretch" Margin="3,0" Command="{Binding NewCommand}" CommandParameter="Checklist" AutomationProperties.Name="New checklist" />
-            <Button Content="Reminder" HorizontalAlignment="Stretch" Margin="3,0,0,0" Command="{Binding NewCommand}" CommandParameter="Reminder" AutomationProperties.Name="New reminder" />
+        <UniformGrid DockPanel.Dock="Top" Rows="2" Columns="2" Margin="0,0,0,10">
+            <Button Content="Note" HorizontalAlignment="Stretch" Margin="0,0,3,6" Command="{Binding NewCommand}" CommandParameter="Note" AutomationProperties.Name="New note" />
+            <Button Content="Checklist" HorizontalAlignment="Stretch" Margin="3,0,0,6" Command="{Binding NewCommand}" CommandParameter="Checklist" AutomationProperties.Name="New checklist" />
+            <Button Content="Reminder" HorizontalAlignment="Stretch" Margin="0,0,3,0" Command="{Binding NewCommand}" CommandParameter="Reminder" AutomationProperties.Name="New reminder" />
+            <Button Content="GitHub issues" HorizontalAlignment="Stretch" Margin="3,0,0,0" Command="{Binding NewCommand}" CommandParameter="GitHub" AutomationProperties.Name="New GitHub note" />
         </UniformGrid>
         <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
             <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search notes" />
