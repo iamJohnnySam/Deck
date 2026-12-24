@@ -166,6 +166,20 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Unfinished_accent_stays_in_the_box_until_it_is_replaced()
+    {
+        var vm = Main_();
+        vm.Accent = "#1";
+        Assert.Equal("#1", vm.Accent);
+        vm.ChooseAccentCommand.Execute("#0F8A7E");
+        Assert.Equal(("#0F8A7E", null), (vm.Accent, vm.AccentError));
+
+        vm.Accent = "#1";
+        vm.ColourTheme = ColourTheme.Find("moss");
+        Assert.Equal((ColourTheme.Find("moss").Accent, null), (vm.Accent, vm.AccentError));
+    }
+
+    [Fact]
     public void Hidden_app_can_be_restored_from_the_Apps_page()
     {
         catalog.SetHidden("clock", true);

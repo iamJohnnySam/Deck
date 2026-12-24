@@ -23,6 +23,7 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
     private readonly ToolbarViewModel viewModel;
     private readonly LiveSettings<AppearanceSettings> appearance;
     private readonly nint handle;
+    private readonly MenuHold menuHold;
     private MonitorInfo? monitor;
     private Side side;
     private Point pressedAt;
@@ -30,6 +31,7 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
     public ToolbarWindow(ToolbarViewModel viewModel, LiveSettings<AppearanceSettings> appearance)
     {
         (this.viewModel, this.appearance) = (viewModel, appearance);
+        menuHold = new(open => MenuOpenChanged?.Invoke(open));
         InitializeComponent();
         DataContext = viewModel;
         viewModel.PropertyChanged += OnViewModelChanged;
@@ -74,6 +76,12 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
             TakeFocus();
             Strip.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         }
+    }
+
+    public void Refit(MonitorInfo monitor)
+    {
+        this.monitor = monitor;
+        Place();
     }
 
     void IToolbarSurface.Hide()
@@ -188,28 +196,36 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
 
         menu.PlacementTarget = button;
         menu.Placement = side == Side.Left ? PlacementMode.Right : PlacementMode.Left;
-        MenuOpenChanged?.Invoke(true);
+        menuHold.Opened(menu);
+        menu.Closed -= OnMenuClosed;
         menu.Closed += OnMenuClosed;
     }
 
     private void OnMenuClosed(object sender, RoutedEventArgs e)
     {
-        ((ContextMenu)sender).Closed -= OnMenuClosed;
-        MenuOpenChanged?.Invoke(false);
+        var menu = (ContextMenu)sender;
+        menuHold.Closed(menu, reopened: menu.IsOpen);
     }
 
     private void OnChooseFile(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Title = "Choose an item to pin", DereferenceLinks = false };
         if (ShowDialogOverToolbar(dialog))
-            viewModel.NewPin = dialog.FileName;
+            PinChosen(dialog.FileName);
     }
 
     private void OnChooseFolder(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog { Title = "Choose a folder to pin" };
         if (ShowDialogOverToolbar(dialog))
-            viewModel.NewPin = dialog.FolderName;
+            PinChosen(dialog.FolderName);
+    }
+
+    private void PinChosen(string path)
+    {
+        // Editing the path keeps the toolbar open while the reason is read.
+        if (!viewModel.PinChosen(path))
+            NewPinBox.Focus();
     }
 
     private bool ShowDialogOverToolbar(CommonDialog dialog)

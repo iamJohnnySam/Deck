@@ -22,6 +22,7 @@ public sealed class SaveFolderSyncTests : IDisposable
         public string? Read(string file) => File.Exists(this[file]) ? File.ReadAllText(this[file]) : null;
         public Task<SyncReport> Sync(string? folder = null) => sync.SyncAsync(folder ?? shared, TestContext.Current.CancellationToken);
         public void Delete(string file) => sync.Delete(file);
+        public void Forget(string file) => sync.Forget(file);
     }
 
     public SaveFolderSyncTests()
@@ -62,6 +63,37 @@ public sealed class SaveFolderSyncTests : IDisposable
         a.Write(File1, "2", 1);
         await a.Sync();
         Assert.Equal("2", ReadShared(File1));
+    }
+
+    [Fact]
+    public async Task Damaged_local_file_is_set_aside_and_the_good_copy_restored()
+    {
+        await BothHave("1");
+        a.Write(File1, "{ \"cut off", 1);
+        var report = await a.Sync();
+        Assert.Equal(("1", "1"), (ReadShared(File1), a.Read(File1)));
+        var kept = Assert.Single(report.DamagedCopies!);
+        Assert.Equal("{ \"cut off", File.ReadAllText(kept));
+        Assert.Equal([File1], report.UpdatedLocally);
+    }
+
+    [Fact]
+    public async Task Damaged_local_file_is_never_sent_to_an_empty_folder()
+    {
+        a.Write(File1, "", 1);
+        Assert.Single((await a.Sync()).DamagedCopies!);
+        Assert.Null(ReadShared(File1));
+    }
+
+    [Fact]
+    public async Task Defaults_written_after_damage_do_not_replace_the_good_shared_copy()
+    {
+        await BothHave("1");
+        a.Forget(File1);
+        a.Write(File1, "2", 5);
+        await a.Sync();
+        Assert.Equal(("1", "1"), (ReadShared(File1), a.Read(File1)));
+        Assert.Equal("2", File.ReadAllText(Assert.Single(Conflicts())));
     }
 
     [Fact]

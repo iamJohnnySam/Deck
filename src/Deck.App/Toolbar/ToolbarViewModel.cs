@@ -164,6 +164,14 @@ public sealed partial class ToolbarViewModel : ObservableObject
         PanelTitle = show ? "Pin an item" : null;
     }
 
+    /// <summary>Pins an item picked in a file window. Returns false, with a message showing, when it cannot be pinned.</summary>
+    public bool PinChosen(string path)
+    {
+        NewPin = path;
+        ConfirmNewPin();
+        return !IsAddingPin;
+    }
+
     [RelayCommand]
     private void ConfirmNewPin()
     {

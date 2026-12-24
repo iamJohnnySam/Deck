@@ -50,6 +50,25 @@ public sealed class ToolbarViewModelTests : IDisposable
 
     public void Dispose() => folder.Dispose();
 
+    [Fact]
+    public void Item_picked_in_a_file_window_is_pinned_at_once()
+    {
+        folder.Write("new.txt", "x");
+        vm.ShowAddPinCommand.Execute(null);
+        Assert.True(vm.PinChosen(folder["new.txt"]));
+        Assert.Contains(machine.Current.Pins, p => p.Target == folder["new.txt"]);
+        Assert.False(vm.IsAddingPin);
+    }
+
+    [Fact]
+    public void Picked_item_that_cannot_be_pinned_is_explained()
+    {
+        vm.ShowAddPinCommand.Execute(null);
+        Assert.False(vm.PinChosen(folder["missing.txt"]));
+        Assert.NotNull(vm.Message);
+        Assert.True(vm.IsAddingPin);
+    }
+
     private PinnedItem Pin(string id, string file) => new(id, file, PinKind.File, folder[file]);
 
     private void Choose(StripItem item, MenuCommand command) => vm.RunMenu(item, item.Menu.First(m => m.Command == command));

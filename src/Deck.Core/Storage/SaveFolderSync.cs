@@ -5,7 +5,8 @@ namespace Deck.Core.Storage;
 
 public enum SyncState { UpToDate, FolderUnavailable, Failed }
 
-public sealed record SyncReport(SyncState State, IReadOnlyList<string> UpdatedLocally, IReadOnlyList<string> ConflictCopies, string? Error);
+public sealed record SyncReport(SyncState State, IReadOnlyList<string> UpdatedLocally, IReadOnlyList<string> ConflictCopies, string? Error,
+    IReadOnlyList<string>? DamagedCopies = null);
 
 /// <summary>
 /// Keeps the local working copy and the save folder the same. A missing file is never read as a deletion:
@@ -39,6 +40,7 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
     {
         public List<string> Updated { get; } = [];
         public List<string> Conflicts { get; } = [];
+        public List<string> Damaged { get; } = [];
         public List<string> Errors { get; } = [];
     }
 
@@ -65,6 +67,17 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
             current.Deletions[file] = clock.GetUtcNow().UtcDateTime;
             SaveState(current);
             File.Delete(Path.Combine(localRoot, file));
+        }
+    }
+
+    /// <summary>Call when the local copy was lost, so that whatever replaces it cannot silently win over the save folder.</summary>
+    public void Forget(string relativePath)
+    {
+        lock (stateGate)
+        {
+            var current = LoadState();
+            if (current.Hashes.Remove(Normalise(relativePath)))
+                SaveState(current);
         }
     }
 
@@ -125,7 +138,8 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
             results.Errors.Count == 0 ? SyncState.UpToDate : SyncState.Failed,
             results.Updated,
             results.Conflicts,
-            results.Errors.Count == 0 ? null : string.Join(Environment.NewLine, results.Errors));
+            results.Errors.Count == 0 ? null : string.Join(Environment.NewLine, results.Errors),
+            results.Damaged);
     }
 
     private void SyncFile(string file, string saveFolder, Results results)
@@ -136,6 +150,14 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
         var baseline = GetHash(file);
         var local = Read(localPath);
         var shared = Read(sharedPath);
+
+        if (local is not null && !IsJson(local.Content))
+        {
+            // Never send a damaged file on. With it out of the way, the save folder's copy comes back below.
+            results.Damaged.Add(JsonFileStore.SetAside(localPath, clock));
+            SetHash(file, null);
+            (local, baseline) = (null, null);
+        }
 
         if (PendingDeletion(file) is { } deletedHere)
         {
@@ -273,6 +295,19 @@ public sealed class SaveFolderSync(string localRoot, string baselineFile, TimePr
     }
 
     private static string Normalise(string path) => path.Replace('\\', '/');
+
+    private static bool IsJson(byte[] content)
+    {
+        try
+        {
+            using (JsonDocument.Parse(content))
+                return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 
     private static bool IsFileProblem(Exception e) =>
         e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException;

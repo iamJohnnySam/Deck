@@ -112,6 +112,17 @@ public class EdgeTriggerTests
         Assert.Equal("right", At(250, 0, 492));
     }
 
+    [Fact]
+    public void Resting_beside_the_taskbar_does_not_open()
+    {
+        MonitorInfo[] monitors = [new("one", RightBounds, RightBounds with { Height = 1032 }, 1, true)];
+        string? Rest(int ms, int y) => trigger.Update(new(0, y), false, TimeSpan.FromMilliseconds(ms), monitors, options);
+        Rest(0, 1079);
+        Assert.Null(Rest(1000, 1079));
+        Rest(1010, 1031);
+        Assert.Equal("one", Rest(1260, 1031));
+    }
+
     [Theory]
     [InlineData(100, false)]
     [InlineData(540, true)]

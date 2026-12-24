@@ -64,6 +64,9 @@ public sealed class ToolbarControllerTests : IDisposable
             Bounds = new(monitor.WorkArea.X, monitor.WorkArea.Y, 56, monitor.WorkArea.Height);
         }
 
+        public void Refit(MonitorInfo monitor) =>
+            Bounds = new(monitor.WorkArea.X, monitor.WorkArea.Y, 56, monitor.WorkArea.Height);
+
         public void Hide() => ShownOn = null;
     }
 
@@ -194,6 +197,17 @@ public sealed class ToolbarControllerTests : IDisposable
         Assert.Null(surface.ShownOn);
         Run(300, x: 0);
         Assert.Equal("right", surface.ShownOn);
+    }
+
+    [Fact]
+    public void Open_toolbar_follows_a_changed_resolution()
+    {
+        Run(300, x: 0);
+        controller.KeepOpen = true;
+        monitors.Current = [Left, Right with { Bounds = new(0, 0, 1280, 720), WorkArea = new(0, 0, 1280, 672) }];
+        Run(10);
+        Assert.Equal("right", surface.ShownOn);
+        Assert.Equal(672, surface.Bounds.Height);
     }
 
     [Fact]

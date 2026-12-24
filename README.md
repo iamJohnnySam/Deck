@@ -49,7 +49,7 @@ Checks that need a real screen are listed in [docs/manual-checks.md](docs/manual
 | Pins, shortcuts, side and monitor choices | `%LOCALAPPDATA%\Deck\machine.json`, on this PC only |
 | Logs | `%LOCALAPPDATA%\Deck\logs` |
 
-If two PCs change the same file, Deck keeps both and tells you. If a settings file is damaged, Deck puts it aside and starts with defaults.
+If two PCs change the same file, Deck keeps both versions in the save folder. If a settings file is damaged, Deck puts it aside and starts with defaults.
 
 ## Licence
 

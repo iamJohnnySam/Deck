@@ -17,11 +17,26 @@ public sealed partial class App : Application
     private readonly TimeProvider clock = TimeProvider.System;
     private readonly Stack<IDisposable> disposables = [];
     private SyncRunner? sync;
+    private Log? log;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        try
+        {
+            Start(e);
+        }
+        catch (Exception problem)
+        {
+            // Without this, a failed start would leave Deck running with nothing to show for it.
+            log?.Error("Deck could not start", problem);
+            MessageBox.Show($"Deck could not start.\n\n{problem.Message}", "Deck", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
 
+    private void Start(StartupEventArgs e)
+    {
         // A separate data folder keeps a test copy apart from the real one, and out of Windows startup.
         var folderArgument = Array.IndexOf(e.Args, "--data-folder");
         var isTestCopy = folderArgument >= 0 && folderArgument + 1 < e.Args.Length;
@@ -36,7 +51,7 @@ public sealed partial class App : Application
             return;
         }
 
-        var log = new Log(paths.Logs);
+        log = new Log(paths.Logs);
         DispatcherUnhandledException += (_, problem) =>
         {
             log.Error("Unexpected problem", problem.Exception);
@@ -48,10 +63,12 @@ public sealed partial class App : Application
         var machine = new LiveSettings<MachineSettings>(machineStore, "machine.json");
         if (isTestCopy && machine.Current.SaveFolder == MachineSettings.DefaultSaveFolder)
             machine.Update(m => m with { SaveFolder = Path.Combine(paths.Root, "save-folder"), StartWithWindows = false });
+        var folderSync = new SaveFolderSync(paths.Data, paths.Baseline, clock);
+        dataStore.Damaged += folderSync.Forget;
         var appearance = new LiveSettings<AppearanceSettings>(dataStore, "appearance.json");
         var appSettings = new AppSettingsRegistry(dataStore, new JsonFileStore(paths.AppsLocal, clock));
 
-        sync = new SyncRunner(new SaveFolderSync(paths.Data, paths.Baseline, clock), machine, log);
+        sync = new SyncRunner(folderSync, machine, log);
         dataStore.Saved += _ => sync.RequestSoon();
         sync.Finished += report =>
         {
@@ -105,17 +122,38 @@ public sealed partial class App : Application
 
         if (shortcuts.RegisterAll() is { Count: > 0 } unavailable)
             tray.Notify("Deck shortcut unavailable", $"{string.Join(", ", unavailable)} is used by another program. Choose another in Settings.");
+        sync.Finished += report =>
+        {
+            if (report.DamagedCopies is [var kept, ..])
+                tray.Notify("A damaged Deck file was set aside", $"It was kept as {Path.GetFileName(kept)}.");
+        };
         if ((machine.DamagedCopyPath ?? appearance.DamagedCopyPath) is { } damaged)
             tray.Notify("Some Deck settings could not be read", $"Defaults are in use. The damaged file was kept as {Path.GetFileName(damaged)}.");
         if (!isTestCopy)
         {
             var startsWithWindows = machine.Current.StartWithWindows;
-            StartupService.Apply(startsWithWindows);
+            ApplyStartup();
             machine.Changed += () =>
             {
                 if (machine.Current.StartWithWindows != startsWithWindows)
-                    StartupService.Apply(startsWithWindows = machine.Current.StartWithWindows);
+                {
+                    startsWithWindows = machine.Current.StartWithWindows;
+                    ApplyStartup();
+                }
             };
+
+            void ApplyStartup()
+            {
+                try
+                {
+                    StartupService.Apply(startsWithWindows);
+                }
+                catch (Exception problem) when (problem is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+                {
+                    log.Error("Start with Windows", problem);
+                    tray.Notify("Start with Windows could not be changed", "Another program or a policy on this PC blocked it.");
+                }
+            }
         }
 
         var saveFolder = machine.Current.SaveFolder;

@@ -23,10 +23,14 @@ public sealed class JsonFileStore(string root, TimeProvider clock)
     /// <summary>Raised after a save, with the relative path.</summary>
     public event Action<string>? Saved;
 
+    /// <summary>Raised when a damaged file has been set aside, with the relative path.</summary>
+    public event Action<string>? Damaged;
+
     /// <summary>A missing file gives defaults. A damaged one is set aside, never overwritten.</summary>
     public LoadResult<T> Load<T>(string relativePath) where T : new()
     {
         var path = Path.Combine(root, relativePath);
+        string copy;
         lock (gate)
         {
             if (!File.Exists(path))
@@ -34,15 +38,18 @@ public sealed class JsonFileStore(string root, TimeProvider clock)
 
             try
             {
-                if (JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options) is { } value)
+                if (JsonSerializer.Deserialize<T>(AtomicFile.WaitWhileInUse(() => File.ReadAllText(path)), Options) is { } value)
                     return new(value, null);
             }
             catch (JsonException)
             {
             }
 
-            return new(new T(), SetAside(path));
+            copy = SetAside(path, clock);
         }
+
+        Damaged?.Invoke(relativePath);
+        return new(new T(), copy);
     }
 
     public void Save<T>(string relativePath, T value)
@@ -52,7 +59,7 @@ public sealed class JsonFileStore(string root, TimeProvider clock)
         Saved?.Invoke(relativePath);
     }
 
-    private string SetAside(string path)
+    internal static string SetAside(string path, TimeProvider clock)
     {
         var stem = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path));
         var stamp = clock.GetLocalNow().ToString("yyyyMMdd-HHmmss");

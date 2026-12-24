@@ -7,6 +7,8 @@ namespace Deck.App.Toolbar;
 public interface IToolbarSurface
 {
     void Show(MonitorInfo monitor, Side side, bool takeFocus);
+    /// <summary>Fits an open toolbar to its monitor after a display change.</summary>
+    void Refit(MonitorInfo monitor);
     void Hide();
     PixelRect Bounds { get; }
 
@@ -24,7 +26,7 @@ public sealed class ToolbarController(
 {
     private readonly EdgeTrigger trigger = new();
     private readonly AutoClose autoClose = new(TimeSpan.Zero);
-    private string? openOn;
+    private MonitorInfo? openOn;
     private bool openedByKeyboard;
 
     public bool KeepOpen { get; set; }
@@ -40,10 +42,16 @@ public sealed class ToolbarController(
         var position = pointer.Position;
         var requested = trigger.Update(position, pointer.AnyButtonDown, now, AllowedMonitors(position), EdgeOptions());
 
-        if (IsOpen && monitors.Current.All(m => m.Id != openOn))
-            Close();
+        if (openOn is not null)
+        {
+            var latest = monitors.Current.FirstOrDefault(m => m.Id == openOn.Id);
+            if (latest is null)
+                Close();
+            else if (latest != openOn)
+                surface.Refit(openOn = latest);
+        }
 
-        if (requested is not null && requested != openOn && !MenuOpen && !surface.HasActiveInput)
+        if (requested is not null && requested != openOn?.Id && !MenuOpen && !surface.HasActiveInput)
         {
             Open(monitors.Current.First(m => m.Id == requested), byKeyboard: false, now);
             return;
@@ -87,7 +95,7 @@ public sealed class ToolbarController(
 
     private void Open(MonitorInfo monitor, bool byKeyboard, TimeSpan now)
     {
-        openOn = monitor.Id;
+        openOn = monitor;
         openedByKeyboard = byKeyboard;
         autoClose.Opened(byKeyboard, now);
         surface.Show(monitor, settings.Current.Side, takeFocus: byKeyboard);

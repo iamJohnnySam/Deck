@@ -107,15 +107,22 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public ColourTheme ColourTheme
     {
         get => ColourTheme.Find(appearance.Current.ColourTheme);
-        set => appearance.Update(a => a with { ColourTheme = value.Id, Accent = value.Accent });
+        set
+        {
+            (unfinishedAccent, AccentError) = (null, null);
+            appearance.Update(a => a with { ColourTheme = value.Id, Accent = value.Accent });
+        }
     }
+
+    private string? unfinishedAccent;
 
     public string Accent
     {
-        get => appearance.Current.Accent;
+        get => unfinishedAccent ?? appearance.Current.Accent;
         set
         {
             AccentError = AppearanceSettings.HexColour().IsMatch(value) ? null : "Enter a colour such as #4F7CAC.";
+            unfinishedAccent = AccentError is null ? null : value;
             if (AccentError is null)
                 appearance.Update(a => a with { Accent = value });
         }

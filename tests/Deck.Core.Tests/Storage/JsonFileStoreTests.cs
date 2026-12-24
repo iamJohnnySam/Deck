@@ -83,4 +83,43 @@ public sealed class JsonFileStoreTests : IDisposable
         Assert.Contains("fromTheFuture", folder.Read("machine.json"));
         Assert.Contains("310", folder.Read("machine.json"));
     }
+
+    [Fact]
+    public void Damaged_file_is_announced()
+    {
+        using var temp = new TempFolder();
+        temp.Write("machine.json", "{ oops");
+        var reader = new JsonFileStore(temp.Path, new ManualClock());
+        List<string> announced = [];
+        reader.Damaged += announced.Add;
+        reader.Load<MachineSettings>("machine.json");
+        Assert.Equal(["machine.json"], announced);
+    }
+
+    [Fact]
+    public async Task File_held_by_another_program_for_a_moment_still_loads()
+    {
+        using var temp = new TempFolder();
+        temp.Write("machine.json", "{ \"dwellMs\": 310 }");
+        var holder = new FileStream(temp["machine.json"], FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(150);
+            await holder.DisposeAsync();
+        }, TestContext.Current.CancellationToken);
+        Assert.Equal(310, new JsonFileStore(temp.Path, new ManualClock()).Load<MachineSettings>("machine.json").Value.DwellMs);
+        await release;
+    }
+
+    [Fact]
+    public void Two_writers_of_one_file_never_collide()
+    {
+        using var temp = new TempFolder();
+        Parallel.For(0, 4, _ =>
+        {
+            for (var i = 0; i < 15; i++)
+                AtomicFile.Write(temp["a.json"], "1"u8);
+        });
+        Assert.Equal(["a.json"], Directory.GetFiles(temp.Path).Select(Path.GetFileName));
+    }
 }

@@ -33,7 +33,7 @@ public sealed class EdgeTrigger
         if (blocked)
             return null;
 
-        if (!InZone(p, monitor.Bounds, o))
+        if (!InZone(p, monitor, o))
         {
             restingSince = null;
             return null;
@@ -59,9 +59,12 @@ public sealed class EdgeTrigger
     private static bool InBand(PixelPoint p, PixelRect b, Side side) =>
         side == Side.Left ? p.X < b.X + BandPixels : p.X >= b.Right - BandPixels;
 
-    private static bool InZone(PixelPoint p, PixelRect b, EdgeOptions o)
+    private static bool InZone(PixelPoint p, MonitorInfo monitor, EdgeOptions o)
     {
-        var position = (p.Y - b.Y) / (double)b.Height;
+        // The corner beside the taskbar belongs to Windows, and the toolbar does not reach it.
+        if (p.Y < monitor.WorkArea.Y || p.Y >= monitor.WorkArea.Bottom)
+            return false;
+        var position = (p.Y - monitor.Bounds.Y) / (double)monitor.Bounds.Height;
         return position >= o.ZoneStart && position <= o.ZoneEnd;
     }
 }
