@@ -181,11 +181,10 @@ public sealed partial class ToolbarViewModel : ObservableObject
     [RelayCommand]
     private void ShowAddPin()
     {
-        var show = !IsAddingPin;
+        if (IsAddingPin)
+            return;
         ClosePanel();
-        NewPin = "";
-        IsAddingPin = show;
-        PanelTitle = show ? "Pin an item" : null;
+        (NewPin, IsAddingPin, PanelTitle) = ("", true, "Pin an item");
     }
 
     /// <summary>Pins an item picked in a file window. Returns false, with a message showing, when it cannot be pinned.</summary>

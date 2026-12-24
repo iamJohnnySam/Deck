@@ -17,6 +17,9 @@ public sealed partial record AppearanceSettings
     public double Opacity { get; init => field = Math.Clamp(value, 0.5, 1); } = 1;
     public int IconSize { get; init => field = Math.Clamp(value, 16, 48); } = 24;
 
+    /// <summary>Slides the toolbar and its panel. Windows' own setting for animations also has to be on.</summary>
+    public bool Animate { get; init; } = true;
+
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Unknown { get; init; }
 

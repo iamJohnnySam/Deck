@@ -61,6 +61,15 @@ public sealed class SettingsViewModelTests : IDisposable
     private AppSettingsViewModel ForApp() => new(clock.Descriptor, registry.For(clock.Descriptor), catalog, shortcuts);
 
     [Fact]
+    public void Animations_can_be_turned_off()
+    {
+        var vm = Main_();
+        Assert.True(vm.Animate);
+        vm.Animate = false;
+        Assert.False(appearance.Current.Animate);
+    }
+
+    [Fact]
     public void Saved_secret_is_never_shown()
     {
         var editor = ForApp().Editors.Single(e => e.Type == SettingType.Secret);

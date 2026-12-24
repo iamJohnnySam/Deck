@@ -157,6 +157,16 @@ public sealed class ToolbarViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Choosing_to_pin_again_keeps_the_page_open_and_what_was_typed()
+    {
+        vm.ShowAddPinCommand.Execute(null);
+        vm.NewPin = "https://exam";
+        vm.ShowAddPinCommand.Execute(null);
+        Assert.True(vm.IsAddingPin);
+        Assert.Equal("https://exam", vm.NewPin);
+    }
+
+    [Fact]
     public void Picked_item_that_cannot_be_pinned_is_explained()
     {
         vm.ShowAddPinCommand.Execute(null);

@@ -109,7 +109,7 @@ Running programs or scripts on a timer is left out: that is a job for an added a
 
 **Both** show a visible running indicator, stop when Windows locks, and stop with one shortcut (default Ctrl+Alt+S). If that shortcut cannot be registered, neither tool will start until another is chosen. Windows does not let a normal program click inside programs running as administrator; Deck says so and does not ask for administrator rights.
 
-**Pinned apps.** Programs, files, folders and links. Add with the + button, or turn on Keep open and drag items in. Reorder by dragging. A missing target is shown as missing, not deleted.
+**Pinned apps.** Programs, files, folders and links. Add from the menu on an empty part of the toolbar, or turn on Keep open and drag items in. Reorder by dragging. A missing target is shown as missing, not deleted.
 
 ## Sticky notes
 

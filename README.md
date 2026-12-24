@@ -10,7 +10,7 @@ A Windows toolbar that waits at the edge of every monitor and slides out when yo
 
 - **Opens from any monitor.** Rest the pointer on the screen edge, or press Ctrl+Alt+D. It is the same toolbar everywhere.
 - **Stays out of the way.** Opening by mouse never takes keyboard focus. Pressing or dragging at the edge, such as on a scrollbar, does not open it, and neither does the mouse over a full-screen app.
-- **Pins** programs, files, folders and links. Add them with **+**, or turn on **Keep open** and drag them in.
+- **Pins** programs, files, folders and links. Right-click an empty part of the bar to add one, or turn on **Keep open** and drag them in.
 - **Sticky notes.** Plain notes, checklists and reminders that float on the desktop in seven colours. Search them in the panel, hide the ones you don't need, and get deleted ones back from the bin for 30 days.
 - **GitHub issues on your desktop.** Tie a note to a repository to see its open issues with their labels, and add a new one without leaving what you are doing. Click an issue to open it in your browser.
 - **Reminders** once or repeating, with snooze. Any you missed while the PC was off are waiting when Deck next starts.

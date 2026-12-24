@@ -76,6 +76,14 @@
             </DockPanel.RenderTransform>
 
             <Border x:Name="Strip" DockPanel.Dock="Left" Background="Transparent" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
+                <!-- For an empty part of the strip. Apps and pins have their own menus. -->
+                <Border.ContextMenu>
+                    <ContextMenu Opened="OnStripMenuOpened" Closed="OnMenuClosed">
+                        <MenuItem Header="Pin an item..." Click="OnPinItem" />
+                        <Separator />
+                        <MenuItem Header="Settings..." Click="OnSettings" />
+                    </ContextMenu>
+                </Border.ContextMenu>
                 <Grid>
                 <themes:StripBackdrop Theme="{DynamicResource StripTheme}" />
                 <DockPanel Margin="8" KeyboardNavigation.DirectionalNavigation="Cycle">
@@ -88,26 +96,41 @@
                     <ScrollViewer VerticalScrollBarVisibility="Hidden" Focusable="False">
                         <StackPanel>
                             <ItemsControl ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource StripItemTemplate}" Focusable="False" />
-                            <Rectangle Height="1" Margin="6" Fill="{DynamicResource StripLine}"
-                                       Visibility="{Binding Apps.Count, Converter={x:Static toolbar:VisibleWhenAny.Instance}}" />
+                            <Rectangle Height="1" Margin="6" Fill="{DynamicResource StripLine}">
+                                <Rectangle.Style>
+                                    <Style TargetType="Rectangle">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Apps.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Pins.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Rectangle.Style>
+                            </Rectangle>
                             <ItemsControl x:Name="PinItems" ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource StripItemTemplate}" Focusable="False" />
-                            <Button Style="{StaticResource StripButton}" ToolTip="Pin an item"
-                                    Command="{Binding ShowAddPinCommand}" Content="&#xE710;" />
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
                 </Grid>
             </Border>
 
-            <Border x:Name="PanelHost" Background="{DynamicResource Panel}" Visibility="{Binding IsPanelOpen, Converter={StaticResource ShowWhen}}">
+            <!-- The panel slides out from behind the strip. What it shows is set in code, so it can stay until the panel has closed. -->
+            <Grid x:Name="PanelClip" ClipToBounds="True" Visibility="Collapsed">
+            <Border Background="{DynamicResource Panel}">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="PanelSlide" />
+                </Border.RenderTransform>
                 <DockPanel Margin="20,16">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                         <Button DockPanel.Dock="Right" Command="{Binding ClosePanelCommand}" ToolTip="Close panel" AutomationProperties.Name="Close panel"
                                 FontFamily="{StaticResource IconFont}" FontSize="11" Padding="9" Background="Transparent" BorderThickness="0" Content="&#xE8BB;" />
-                        <TextBlock Style="{StaticResource Title}" VerticalAlignment="Center" Text="{Binding PanelTitle}" />
+                        <TextBlock Style="{StaticResource Title}" VerticalAlignment="Center" x:Name="PanelTitle" />
                     </DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Error}" FontSize="13" Margin="0,0,0,12" Text="{Binding Message, TargetNullValue=''}" />
-                    <StackPanel DockPanel.Dock="Top" Visibility="{Binding IsAddingPin, Converter={StaticResource ShowWhen}}">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Error}" FontSize="13" Margin="0,0,0,12" x:Name="PanelMessage" />
+                    <StackPanel x:Name="PinArea" DockPanel.Dock="Top" Visibility="Collapsed">
                         <TextBlock Style="{StaticResource Label}" Text="Path or web address" Margin="0,0,0,6" />
                         <TextBox x:Name="NewPinBox" Text="{Binding NewPin, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Path or web address">
                             <TextBox.InputBindings>
@@ -122,9 +145,10 @@
                         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
                                    Text="You can also turn on Keep open and drag programs, files, folders or links onto the strip." />
                     </StackPanel>
-                    <ContentPresenter Content="{Binding Panel}" />
+                    <ContentPresenter x:Name="PanelContent" />
                 </DockPanel>
             </Border>
+            </Grid>
         </DockPanel>
     </Grid>
 </Window>
