@@ -1,12 +1,22 @@
 # Deck
 
-A Windows toolbar that waits at the edge of every monitor and slides out when you want it.
+A free toolbar for Windows that waits at the edge of every monitor and slides out when you want it. It holds your sticky notes, GitHub issues, pinned programs, an auto clicker, a mouse mover, and any app that you or an AI make for it.
 
-> Early development. The toolbar, pins, themes, settings, added apps, sticky notes, GitHub issue notes, auto clicker and mouse mover work.
+![Deck open at the right of the screen, with a checklist, a note and a reminder on the desktop](docs/images/deck.png)
 
-![Deck's appearance settings, showing the Web theme and the other colour themes](docs/images/settings.png)
+## Install
 
-## What it does today
+1. Download **[the setup program](https://github.com/iamJohnnySam/Deck/releases/latest/download/DeckToolbar-win-Setup.exe)** (about 85 MB) and run it. It needs no administrator rights.
+2. Windows will probably say **"Windows protected your PC"**, because the program is not signed: a certificate costs money every year, and this is a free project. If you are happy to go on, choose **More info**, then **Run anyway**. Everything Deck does is in this repository, and every release is [built from it by GitHub](.github/workflows/release.yml).
+3. Rest the mouse on the right edge of the screen for a moment, or press **Ctrl+Alt+D**.
+
+Deck works on 64-bit Windows 11, and Windows 10 from version 1809. It starts with Windows and looks for a new version once a day. Both can be turned off in its settings.
+
+**To remove it,** use Windows' own list of installed apps. Your notes and settings are kept. To remove those too, delete `%LOCALAPPDATA%\Deck` and your save folder, and the entries that start with `Deck:` in Windows Credential Manager.
+
+> Deck is new. It is well tested by its own tests, but it has not been on many different PCs yet. If something is wrong, please [say so](https://github.com/iamJohnnySam/Deck/issues).
+
+## What it does
 
 - **Opens from any monitor.** Rest the pointer on the screen edge, or press Ctrl+Alt+D. It is the same toolbar everywhere.
 - **Stays out of the way.** Opening by mouse never takes keyboard focus. Pressing or dragging at the edge, such as on a scrollbar, does not open it, and neither does the mouse over a full-screen app.
@@ -22,48 +32,29 @@ A Windows toolbar that waits at the edge of every monitor and slides out when yo
 - **Settings for each item.** Right-click it and choose Settings.
 - **Follows you between PCs.** Choose a synced folder, such as Google Drive or OneDrive, and your look, notes and app settings go with you.
 
+![Deck's appearance settings, showing the Web theme and the other colour themes](docs/images/settings.png)
+
 ## Add an app
 
 Open **Settings > Apps** and choose a zip file or a folder. Try the two in [samples](samples) first.
 
 There are two kinds. A **panel** app is a web page inside Deck that can only save data, show notifications, open links or reach the internet if it says so first. A **window** app is an ordinary program with no such limits, so add one only if you trust where it came from.
 
-## Build and run
-
-Panel apps use Microsoft Edge WebView2, which is part of Windows 11 and most Windows 10 PCs.
-
-You need Windows 11 or 10 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
-
-```powershell
-dotnet run --project src/Deck.App -c Release
-```
-
-Deck sits in the notification area and starts with Windows. You can turn that off under **Settings > Startup and files**.
-
-To try changes without touching your own settings, give Deck a separate data folder:
-
-```powershell
-dotnet run --project src/Deck.App -- --data-folder C:\Temp\deck-test --sample-app
-```
-
-`--sample-app` adds a small app that uses every kind of setting.
-
-## Tests
-
-```powershell
-dotnet test --solution Deck.slnx
-```
-
-Checks that need a real screen are listed in [docs/manual-checks.md](docs/manual-checks.md).
-
 ## Signing in to GitHub
 
 Public repositories can be read without signing in, but GitHub then allows only 60 requests an hour. To see private repositories or add issues, right-click **Sticky notes**, choose **Settings**, and pick one:
 
+- **Browser** shows a code to type on GitHub's page. Deck gets access to **issues only**, and only in the repositories that you choose. (It is there when the version you use was built with a GitHub App.)
 - **GitHub CLI** uses the login of the [`gh`](https://cli.github.com) command, if you have it. Deck asks it for the token when needed and does not save it.
 - **Token** uses a [fine-grained token](https://github.com/settings/personal-access-tokens) that you paste. Give it only the repositories you want, with the **Issues** permission set to read and write.
 
+To sign out, choose **None**. That deletes the sign-in made with the browser from this PC.
+
 A note's repository name and any issue you have not sent yet are part of the note, so they are kept in your save folder.
+
+## Privacy
+
+Deck has no accounts, no advertising and no tracking. By itself it reaches the internet for two things: to look for a new version on GitHub, and to read the issues of repositories that you put in a note. Added apps say first which addresses they want.
 
 ## Where your files are
 
@@ -80,6 +71,28 @@ A note's repository name and any issue you have not sent yet are part of the not
 
 If two PCs change the same note, Deck keeps both as notes. For other files it keeps both versions in the save folder. If a settings file is damaged, Deck puts it aside and starts with defaults.
 
+## Build it yourself
+
+You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Panel apps use Microsoft Edge WebView2, which is part of Windows 11 and most Windows 10 PCs.
+
+```powershell
+dotnet run --project src/Deck.App -c Release
+```
+
+A copy that you build does not update itself. To try changes without touching your own settings, give Deck a separate data folder:
+
+```powershell
+dotnet run --project src/Deck.App -- --data-folder C:\Temp\deck-test --sample-app
+```
+
+`--sample-app` adds a small app that uses every kind of setting. Run the tests with:
+
+```powershell
+dotnet test --solution Deck.slnx
+```
+
+Checks that need a real screen are in [docs/manual-checks.md](docs/manual-checks.md). To publish a version, or your own fork, see [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). Deck also contains [software by others](THIRD-PARTY-NOTICES.md).
