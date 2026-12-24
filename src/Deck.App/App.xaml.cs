@@ -5,6 +5,7 @@ using Deck.App.Platform;
 using Deck.App.Settings;
 using Deck.App.Themes;
 using Deck.App.Toolbar;
+using Deck.App.Tools;
 using Deck.Core.Apps;
 using Deck.Core.Settings;
 using Deck.Core.Storage;
@@ -100,7 +101,11 @@ public sealed partial class App : Application
         var hotkeys = new HotkeyService();
         disposables.Push(hotkeys);
 
-        var catalog = new AppCatalog(e.Args.Contains("--sample-app") ? [new SampleApp()] : [], machine);
+        var pointer = new PointerService();
+        var stopSwitch = new StopSwitch(hotkeys, machine);
+        var toolServices = new ToolServices(new Tools.Mouse(pointer), monitors, stopSwitch, clock, appSettings.For, () => new PrecisionTicker());
+        Tool[] tools = [new AutoClicker(toolServices), new MouseMover(toolServices)];
+        var catalog = new AppCatalog(e.Args.Contains("--sample-app") ? [.. tools, new SampleApp()] : tools, machine);
         var launcher = new ItemLauncher();
         ShortcutManager? shortcuts = null;
         WindowService? windows = null;
@@ -108,7 +113,7 @@ public sealed partial class App : Application
         windows = new WindowService(CreateWindow);
         var viewModel = new ToolbarViewModel(catalog, appSettings, machine, launcher, windows);
         var window = new ToolbarWindow(viewModel, appearance);
-        var controller = new ToolbarController(monitors, new PointerService(), new FullScreenDetector(), window, machine);
+        var controller = new ToolbarController(monitors, pointer, new FullScreenDetector(), window, machine);
 
         var started = clock.GetTimestamp();
         TimeSpan Now() => clock.GetElapsedTime(started);
@@ -134,8 +139,13 @@ public sealed partial class App : Application
         };
 
         shortcuts = new ShortcutManager(hotkeys, machine, catalog, Toggle, OpenApp);
-        var tray = new TrayIcon(Open, windows.OpenSettings, paused => controller.TriggerPaused = paused, Shutdown);
+        var tray = new TrayIcon(Open, windows.OpenSettings, paused => controller.TriggerPaused = paused, stopSwitch.StopAll, Shutdown);
         disposables.Push(tray);
+        var running = new RunningTools(tools, catalog);
+        var mark = new RunningMark();
+        running.Changed += ShowRunning;
+        monitors.Changed += ShowRunning;
+        disposables.Push(new SessionWatch(running.Locked, running.Unlocked));
         var panels = new PanelServices(new PanelBrowser(Path.Combine(paths.Root, "webview")), dataStore, theme, launcher, tray.Tell, clock, log);
         var library = new AppLibrary(Path.Combine(paths.Root, "apps"));
         var programs = new WindowServices(paths.Data, paths.AppsLive, secretPrefix, () => (theme.IsDark ? "dark" : "light", appearance.Current.Accent));
@@ -163,6 +173,8 @@ public sealed partial class App : Application
         };
         if ((machine.DamagedCopyPath ?? appearance.DamagedCopyPath) is { } damaged)
             tray.Notify("Some Deck settings could not be read", $"Defaults are in use. The damaged file was kept as {Path.GetFileName(damaged)}.");
+        if (running.StartWithDeck() is { } refused)
+            tray.Notify("The mouse mover did not start", refused);
         if (!isTestCopy)
         {
             var startsWithWindows = machine.Current.StartWithWindows;
@@ -204,6 +216,13 @@ public sealed partial class App : Application
         timer.Start();
         _ = sync.RunAsync();
 
+        void ShowRunning()
+        {
+            tray.ShowRunning(running.Summary);
+            mark.Say(running.Mark is { } text ? $"{text}. Press {stopSwitch.Shortcut} to stop." : null,
+                monitors.Current.FirstOrDefault(m => m.IsPrimary), machine.Current.Side);
+        }
+
         void OpenApp(string id)
         {
             Open();
@@ -238,7 +257,7 @@ public sealed partial class App : Application
 
         SettingsWindow MainWindow()
         {
-            var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root, manager);
+            var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root, manager, stopSwitch);
             if (sync.Last is { } last)
                 settings.ShowSync(last);
             sync.Finished += settings.ShowSync;

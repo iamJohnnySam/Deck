@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Deck.App.Apps;
 using Deck.App.Platform;
+using Deck.App.Tools;
 using Deck.Core.Apps;
 using Deck.Core.Edge;
 using Deck.Core.Pins;
@@ -87,6 +88,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly string? workingCopy;
     private readonly AppCatalog catalog;
     private readonly AppManager? manager;
+    private readonly StopSwitch? stop;
     private IReadOnlyList<IDeckApp> listedApps = [];
 
     public SettingsViewModel(
@@ -97,12 +99,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IWindowService windows,
         IReadOnlyList<MonitorInfo> monitors,
         string? workingCopy = null,
-        AppManager? manager = null)
+        AppManager? manager = null,
+        StopSwitch? stop = null)
     {
         (this.machine, this.appearance, this.shortcuts, this.windows, this.workingCopy) = (machine, appearance, shortcuts, windows, workingCopy);
         Monitors = [.. monitors.Select((m, i) => new MonitorRow(m, i + 1, machine))];
         this.catalog = catalog;
         this.manager = manager;
+        this.stop = stop;
         ListApps();
         catalog.Changed += ListApps;
         machine.Changed += RefreshAll;
@@ -218,6 +222,19 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial string? ShortcutError { get; private set; }
+
+    public string StopShortcut
+    {
+        get => machine.Current.StopShortcut;
+        set
+        {
+            StopShortcutError = stop?.Change(value);
+            OnPropertyChanged();
+        }
+    }
+
+    [ObservableProperty]
+    public partial string? StopShortcutError { get; private set; }
 
     public bool StartWithWindows
     {

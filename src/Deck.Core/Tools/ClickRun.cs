@@ -12,8 +12,7 @@ public sealed class ClickRun(ClickPlan plan, TimeSpan firstAt)
 {
     private TimeSpan? last;
 
-    /// <summary>May change while running.</summary>
-    public ClickPlan Plan { get; set; } = plan;
+    public ClickPlan Plan { get; } = plan;
 
     public TimeSpan NextAt => last is { } at ? at + Plan.Every : firstAt;
 

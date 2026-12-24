@@ -191,6 +191,12 @@
                             <TextBlock Style="{StaticResource Error}" Margin="0,6,0,0" Text="{Binding ShortcutError, TargetNullValue=''}" />
                         </StackPanel>
                     </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Stop clicking and moving" Tag="Stops the auto clicker and the mouse mover from anywhere. They do not start without it.">
+                        <StackPanel>
+                            <s:ShortcutBox Shortcut="{Binding StopShortcut}" Width="180" HorizontalAlignment="Left" AutomationProperties.Name="Stop clicking and moving" />
+                            <TextBlock Style="{StaticResource Error}" Margin="0,6,0,0" Text="{Binding StopShortcutError, TargetNullValue=''}" />
+                        </StackPanel>
+                    </HeaderedContentControl>
                     <TextBlock Style="{StaticResource Hint}" Margin="0,12" Text="To give an app its own shortcut, right-click its icon and choose Settings." />
                 </StackPanel>
 

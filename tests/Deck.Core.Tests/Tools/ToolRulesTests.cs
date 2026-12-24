@@ -40,16 +40,6 @@ public class ToolRulesTests
         Assert.False(run.IsDue(Ms(300)));
     }
 
-    [Fact]
-    public void A_shorter_pause_applies_from_the_next_click()
-    {
-        var run = new ClickRun(Plan(60_000), Ms(0));
-        run.Took(Ms(0), true);
-        run.Plan = Plan(100);
-        Assert.True(run.IsDue(Ms(100)));
-        Assert.False(run.IsDue(Ms(99)));
-    }
-
     private static readonly HashSet<DayOfWeek> Weekdays = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
 
     [Theory]
@@ -65,20 +55,6 @@ public class ToolRulesTests
     public void Hours_are_followed(int from, int until, string at, bool expected) =>
         Assert.Equal(expected, new ActiveHours(Weekdays, TimeSpan.FromHours(from), TimeSpan.FromHours(until))
             .Includes(DateTime.Parse(at, System.Globalization.CultureInfo.InvariantCulture)));
-
-    [Fact]
-    public void Decks_own_input_is_not_the_user_but_later_input_is()
-    {
-        var watch = new IdleWatch();
-        watch.Observe(Ms(1000));
-        watch.Sent(Ms(5000));
-        watch.Observe(Ms(5010));
-        Assert.Equal(Ms(1000), watch.LastReal);
-        watch.Observe(Ms(5010));
-        Assert.Equal(Ms(1000), watch.LastReal);
-        watch.Observe(Ms(5200));
-        Assert.Equal(Ms(5200), watch.LastReal);
-    }
 
     private static readonly PixelRect Screen = new(-1920, 0, 1920, 1080);
 

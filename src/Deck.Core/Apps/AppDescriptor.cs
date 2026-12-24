@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.RegularExpressions;
 
 namespace Deck.Core.Apps;
@@ -40,6 +41,12 @@ public interface ILaunchedApp
 {
     /// <summary>Starts the app, or brings it forward. Returns a message for the user when it could not.</summary>
     string? Launch(AppSettings settings, string? actionId);
+}
+
+/// <summary>An app that works by itself until it is stopped, which the toolbar must show.</summary>
+public interface IRunningApp : INotifyPropertyChanged
+{
+    bool IsRunning { get; }
 }
 
 public interface IDeckApp

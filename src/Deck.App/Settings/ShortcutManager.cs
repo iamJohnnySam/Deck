@@ -82,6 +82,9 @@ public sealed class ShortcutManager
     {
         if (!Shortcut.TryParse(text, out var shortcut))
             return "Use Ctrl, Alt or Win with another key.";
+        // It is only held while a tool runs, so Windows would not refuse it here.
+        if (Shortcut.TryParse(machine.Current.StopShortcut, out var stop) && stop == shortcut)
+            return $"{shortcut} stops Deck's running tools. Choose another.";
         return hotkeys.TryRegister(key, shortcut, action) ? null : $"{shortcut} is already in use. Choose another.";
     }
 }
