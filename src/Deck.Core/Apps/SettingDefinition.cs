@@ -4,7 +4,7 @@ using Deck.Core.Settings;
 
 namespace Deck.Core.Apps;
 
-public enum SettingType { Text, Number, Toggle, Choice, Colour, File, Folder, Shortcut }
+public enum SettingType { Text, Number, Toggle, Choice, Colour, File, Folder, Shortcut, Secret }
 
 /// <summary>One setting an app declares. Deck builds the editor for it. Local settings stay on this PC.</summary>
 public sealed record SettingDefinition(
