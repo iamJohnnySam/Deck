@@ -19,6 +19,7 @@ public abstract partial class Tool : ObservableObject, IDeckApp, IRunningApp
     protected Tool(AppDescriptor descriptor, ToolServices services)
     {
         (Descriptor, this.services, ticker, Settings) = (descriptor, services, services.NewTicker(), services.Settings(descriptor));
+        services.Switch.Changed += () => OnPropertyChanged(nameof(StopShortcut));
         Settings.Changed += key =>
         {
             if (key == "mark")
@@ -62,7 +63,7 @@ public abstract partial class Tool : ObservableObject, IDeckApp, IRunningApp
         return null;
     }
 
-    public void Stop(string why = "Stopped.")
+    public virtual void Stop(string why = "Stopped.")
     {
         ticker.Stop();
         if (!IsRunning)

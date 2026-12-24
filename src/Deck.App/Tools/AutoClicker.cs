@@ -11,6 +11,7 @@ public sealed class AutoClicker(ToolServices services) : Tool(Describe(), servic
     private const string FixedPoint = "At a fixed point";
     private ClickPlan? plan;
     private ClickRun? run;
+    private bool isCountingDown;
 
     private static AppDescriptor Describe() => new("auto-clicker", "Auto clicker", AppKind.BuiltIn, "\uE962",
         [new("start", "Start clicking"), new("stop", "Stop clicking")],
@@ -67,7 +68,7 @@ public sealed class AutoClicker(ToolServices services) : Tool(Describe(), servic
             Enum.Parse<MouseButton>(Settings.Get<string>("button")),
             Settings.Get<string>("clicks") == "Twice",
             TimeSpan.FromMilliseconds(Settings.Get<double>("every")),
-            (int)Settings.Get<double>("count"),
+            (int)Math.Ceiling(Settings.Get<double>("count")),
             at);
         return null;
     }
@@ -76,6 +77,7 @@ public sealed class AutoClicker(ToolServices services) : Tool(Describe(), servic
     {
         var firstAt = Now + Delay;
         run = new(plan!, firstAt);
+        isCountingDown = true;
         // Often enough to keep the pace, and to count down smoothly.
         Every(TimeSpan.FromMilliseconds(plan!.Every.TotalMilliseconds < 200 ? 5 : 25), Tick);
         Status = $"Starting in {InWords(Delay)}.";
@@ -89,11 +91,12 @@ public sealed class AutoClicker(ToolServices services) : Tool(Describe(), servic
     {
         if (!run!.IsDue(Now))
         {
-            if (run.Done == 0 && run.NextAt - Now is var left && left > run.Plan.Every)
-                Status = $"Starting in {InWords(left)}.";
+            if (isCountingDown)
+                Status = $"Starting in {InWords(run.NextAt - Now)}.";
             return;
         }
 
+        isCountingDown = false;
         if (run.Plan.At is { } point && MonitorAt(point) is null)
         {
             Stop(PointIsGone);

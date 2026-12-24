@@ -17,6 +17,7 @@ public sealed class FakeMouse(ManualClock clock) : IMouse
     public List<string> Sent { get; } = [];
     public PixelPoint Position { get; set; } = new(500, 500);
     public bool AnyButtonDown { get; set; }
+    public bool AnyKeyDown { get; set; }
     public bool OnBattery { get; set; }
     public bool Refuses { get; set; }
     public bool IgnoresMoves { get; set; }
@@ -450,6 +451,148 @@ public sealed class ToolTests : IDisposable
         Assert.Empty(hotkeys.Registered);
     }
 
+    [Fact]
+    public void A_changed_shortcut_is_shown_at_once()
+    {
+        var tools = Watch(out _);
+        clicker.Start();
+        var shown = 0;
+        List<string?> told = [];
+        tools.Changed += () => shown++;
+        clicker.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        Assert.Null(stop.Change("Ctrl+Alt+Q"));
+        Assert.Equal(1, shown);
+        Assert.Contains(nameof(Tool.StopShortcut), told);
+        Assert.Equal("Ctrl+Alt+Q", clicker.StopShortcut);
+    }
+
+    [Fact]
+    public void A_new_wait_applies_to_the_move_being_waited_for()
+    {
+        Set(mover, "wait", 3600);
+        mover.Start();
+        Pass(10);
+        Set(mover, "wait", 20);
+        Pass(11);
+        Assert.NotEmpty(mouse.Sent);
+    }
+
+    [Fact]
+    public void Typing_during_a_move_ends_it_without_the_extra_click()
+    {
+        Set(mover, "distance", 500);
+        Set(mover, "speed", "Slow");
+        Set(mover, "after", "Click");
+        mover.Start();
+        Pass(61);
+        var sent = mouse.Sent.Count;
+        Assert.NotEqual(0, sent);
+        mouse.AnyKeyDown = true;
+        mouse.UserActs();
+        Pass(0.1);
+        mouse.AnyKeyDown = false;
+        Pass(30);
+        Assert.Equal(sent, mouse.Sent.Count);
+    }
+
+    [Fact]
+    public void Input_just_before_the_extra_click_cancels_it()
+    {
+        Set(mover, "after", "Click");
+        Set(mover, "speed", "Fast");
+        mover.Start();
+        while (mouse.Sent.Count < 2)
+            Pass(0.005);
+        Pass(0.1);
+        mouse.UserActs();
+        Pass(5);
+        Assert.DoesNotContain("Left", mouse.Sent);
+    }
+
+    [Fact]
+    public void A_slow_hand_is_not_pulled_back()
+    {
+        Set(mover, "distance", 500);
+        Set(mover, "speed", "Slow");
+        mover.Start();
+        Pass(61);
+        var sent = mouse.Sent.Count;
+        for (var i = 0; i < 20; i++)
+        {
+            mouse.Position = mouse.Position with { Y = mouse.Position.Y + 1 };
+            Pass(0.005);
+        }
+
+        Assert.InRange(mouse.Sent.Count - sent, 0, 5);
+    }
+
+    [Theory]
+    [InlineData("Slow", "Side to side")]
+    [InlineData("Normal", "Circle")]
+    [InlineData("Fast", "Circle")]
+    public void Refused_moves_are_noticed_at_every_speed(string speed, string movement)
+    {
+        mouse.IgnoresMoves = true;
+        Set(mover, "speed", speed);
+        Set(mover, "movement", movement);
+        mover.Start();
+        Pass(65);
+        Assert.Contains("Windows", mover.Status);
+    }
+
+    [Fact]
+    public void A_click_held_back_is_sent_soon_after_even_at_a_long_interval()
+    {
+        Set(clicker, "every", 60_000);
+        mouse.Target = ClickTarget.Deck;
+        clicker.Start();
+        Pass(4);
+        mouse.Target = ClickTarget.Normal;
+        Pass(1);
+        Assert.Single(mouse.Sent);
+        Pass(58);
+        Assert.Single(mouse.Sent);
+        Pass(2);
+        Assert.Equal(2, mouse.Sent.Count);
+    }
+
+    [Fact]
+    public void A_fraction_of_a_click_still_ends()
+    {
+        Set(clicker, "count", 0.5);
+        clicker.Start();
+        Pass(5);
+        Assert.Single(mouse.Sent);
+        Assert.False(clicker.IsRunning);
+    }
+
+    [Fact]
+    public void The_countdown_is_shown_at_a_long_interval()
+    {
+        Set(clicker, "every", 5000);
+        clicker.Start();
+        Pass(1.5);
+        Assert.Equal("Starting in 2 seconds.", clicker.Status);
+    }
+
+    [Fact]
+    public void Stopping_by_hand_is_not_undone_by_a_later_unlock()
+    {
+        Set(mover, "startAfterUnlock", true);
+        mover.Start();
+        mover.Locked();
+        mover.Locked();     // sleep and lock can both arrive
+        mover.Start();
+        mover.Stop();
+        mover.Unlocked();
+        Assert.False(mover.IsRunning);
+        mover.Start();
+        mover.Locked();
+        mover.Locked();
+        mover.Unlocked();
+        Assert.True(mover.IsRunning);
+    }
+
     private RunningTools Watch(out AppCatalog catalog)
     {
         catalog = new([clicker, mover], machine);
@@ -561,6 +704,11 @@ public sealed class ToolTests : IDisposable
             var ticker = new PrecisionTicker();
             var stopped = false;
             ticker.Start(TimeSpan.FromMilliseconds(5), () => { if (stopped) late++; else early++; });
+            // A call is already queued when this one stops the ticker.
+            var queued = new PrecisionTicker();
+            queued.Start(TimeSpan.FromMilliseconds(5), () => late++);
+            Thread.Sleep(60);
+            queued.Stop();
             var end = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             end.Tick += (_, _) =>
             {

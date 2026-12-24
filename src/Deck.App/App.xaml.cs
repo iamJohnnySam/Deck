@@ -145,6 +145,14 @@ public sealed partial class App : Application
         var mark = new RunningMark();
         running.Changed += ShowRunning;
         monitors.Changed += ShowRunning;
+        var markSide = machine.Current.Side;
+        machine.Changed += () =>
+        {
+            if (machine.Current.Side == markSide)
+                return;
+            markSide = machine.Current.Side;
+            ShowRunning();
+        };
         disposables.Push(new SessionWatch(running.Locked, running.Unlocked));
         var panels = new PanelServices(new PanelBrowser(Path.Combine(paths.Root, "webview")), dataStore, theme, launcher, tray.Tell, clock, log);
         var library = new AppLibrary(Path.Combine(paths.Root, "apps"));

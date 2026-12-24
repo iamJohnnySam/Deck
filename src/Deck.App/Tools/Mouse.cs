@@ -18,6 +18,8 @@ public sealed class Mouse(IPointerService pointer) : IMouse
 
     public PixelPoint Position => pointer.Position;
     public bool AnyButtonDown => pointer.AnyButtonDown;
+    // Everything after the mouse buttons is a key.
+    public bool AnyKeyDown => Enumerable.Range(0x08, 0xFF - 0x08).Any(key => (NativeMethods.GetAsyncKeyState(key) & 0x8000) != 0);
     public bool OnBattery => Forms.SystemInformation.PowerStatus.PowerLineStatus == Forms.PowerLineStatus.Offline;
 
     public TimeSpan IdleFor

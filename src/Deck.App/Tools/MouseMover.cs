@@ -32,7 +32,9 @@ public sealed class MouseMover(ToolServices services) : Tool(Describe(), service
         ]);
 
     private readonly Random random = new();
-    private TimeSpan wait;
+    private double share;
+    private TimeSpan sentAt;
+    private int drifted;
     private TimeSpan lastMove;
     private PixelPoint origin;
     private IReadOnlyList<PixelPoint> path = [];
@@ -47,8 +49,15 @@ public sealed class MouseMover(ToolServices services) : Tool(Describe(), service
 
     public override void Locked()
     {
-        returnsAfterUnlock |= IsRunning;
+        var returns = returnsAfterUnlock || IsRunning;
         base.Locked();
+        returnsAfterUnlock = returns;
+    }
+
+    public override void Stop(string why = "Stopped.")
+    {
+        returnsAfterUnlock = false;
+        base.Stop(why);
     }
 
     public override void Unlocked()
@@ -63,6 +72,7 @@ public sealed class MouseMover(ToolServices services) : Tool(Describe(), service
     protected override void Begin()
     {
         problem = null;
+        returnsAfterUnlock = false;
         Rest();
         Wait();
     }
@@ -71,10 +81,16 @@ public sealed class MouseMover(ToolServices services) : Tool(Describe(), service
     private void Rest()
     {
         lastMove = Now;
+        share = random.NextDouble();
+        Every(TimeSpan.FromMilliseconds(250), Wait);
+    }
+
+    /// <summary>Follows the settings while waiting. Only its random share is fixed for each wait.</summary>
+    private TimeSpan Length()
+    {
         var shortest = Settings.Get<double>("wait");
         var longest = Settings.Get<string>("waiting") == "Random" ? Settings.Get<double>("longest") : shortest;
-        wait = TimeSpan.FromSeconds(shortest + random.NextDouble() * (longest - shortest));
-        Every(TimeSpan.FromMilliseconds(250), Wait);
+        return TimeSpan.FromSeconds(shortest + share * (longest - shortest));
     }
 
     private void Wait()
@@ -92,7 +108,7 @@ public sealed class MouseMover(ToolServices services) : Tool(Describe(), service
         }
 
         var lastUse = Now - Mouse.IdleFor;
-        var left = (lastUse > lastMove ? lastUse : lastMove) + wait - Now;
+        var left = (lastUse > lastMove ? lastUse : lastMove) + Length() - Now;
         if (left > TimeSpan.Zero || Mouse.AnyButtonDown)
         {
             Status = problem ?? $"Next move in {InWords(left)}, if the PC is not used.";
@@ -105,15 +121,22 @@ public sealed class MouseMover(ToolServices services) : Tool(Describe(), service
     private void Move()
     {
         problem = null;
+        origin = Mouse.Position;
+        (step, drifted, sentAt) = (0, 0, Now);
         if (Settings.Get<string>("movement") == "Without visible movement")
         {
-            if (!Mouse.Nudge())
-                problem = Refused;
-            Finish();
+            path = [];
+            if (Mouse.Nudge())
+            {
+                Every(TimeSpan.FromMilliseconds(10), Step);
+                return;
+            }
+
+            problem = Refused;
+            Rest();
             return;
         }
 
-        origin = Mouse.Position;
         if (MonitorAt(origin) is not { } monitor)
         {
             Rest();
@@ -122,7 +145,6 @@ public sealed class MouseMover(ToolServices services) : Tool(Describe(), service
 
         path = MovePath.Points(Pattern(), (int)Settings.Get<double>("distance"), origin, monitor.Bounds,
             Settings.Get<string>("speed") switch { "Slow" => 1, "Fast" => 16, _ => 4 }, random);
-        step = 0;
         Status = "Moving.";
         Every(TimeSpan.FromMilliseconds(10), Step);
         Step();
@@ -131,15 +153,18 @@ public sealed class MouseMover(ToolServices services) : Tool(Describe(), service
     private void Step()
     {
         // The pointer is only where it was left if the user has not taken hold of it.
-        if (step > 0 && !IsNear(Mouse.Position, path[step - 1]))
+        // One pixel off can be rounding, but not again and again.
+        var expected = step > 0 ? path[step - 1] : origin;
+        var position = Mouse.Position;
+        if (position != expected && (++drifted >= 3 || !IsNear(position, expected)))
         {
-            if (step == 1 && Mouse.Position == origin)
+            if (position == origin)
                 problem = Refused;
             Rest();
             return;
         }
 
-        if (Mouse.AnyButtonDown)
+        if (Mouse.AnyButtonDown || Mouse.AnyKeyDown)
         {
             Rest();
             return;
@@ -147,10 +172,12 @@ public sealed class MouseMover(ToolServices services) : Tool(Describe(), service
 
         if (step == path.Count)
         {
-            Finish();
+            if (Now - sentAt >= Settle)
+                Finish();
             return;
         }
 
+        sentAt = Now;
         if (!Mouse.MoveTo(path[step++]))
         {
             problem = Refused;
@@ -160,7 +187,9 @@ public sealed class MouseMover(ToolServices services) : Tool(Describe(), service
 
     private void Finish()
     {
-        if (problem is null && Settings.Get<string>("after") is not "Nothing" and var extra && Mouse.TargetAt(Mouse.Position) == ClickTarget.Normal)
+        // Anything later than Deck's own last move came from the user.
+        var isUnused = Now - Mouse.IdleFor <= sentAt + ClockStep;
+        if (isUnused && Settings.Get<string>("after") is not "Nothing" and var extra && Mouse.TargetAt(Mouse.Position) == ClickTarget.Normal)
         {
             if (extra == "Click")
                 Mouse.Click(MouseButton.Left, false, null);
@@ -170,6 +199,11 @@ public sealed class MouseMover(ToolServices services) : Tool(Describe(), service
 
         Rest();
     }
+
+    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>Windows notes the time of input only to about 16 ms.</summary>
+    private static readonly TimeSpan ClockStep = TimeSpan.FromMilliseconds(50);
 
     private const string Refused = "Windows did not let Deck move the pointer. This happens while a program running as administrator is in front.";
 

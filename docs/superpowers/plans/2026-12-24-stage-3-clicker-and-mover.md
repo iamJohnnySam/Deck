@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-23-deck-design.md`, "Built-in tools"
 
+> **As built:** both tools run on the UI thread with a precise timer, so `Beat`, `IsAlive` and `IdleWatch` below were not needed, and `ITool` became the `Tool` base class.
+
 ## Global Constraints
 
 - Interval from 10 ms. Countdown 3 seconds by default.

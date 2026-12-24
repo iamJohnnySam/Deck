@@ -15,7 +15,7 @@ public sealed class RunningTools
         {
             tool.PropertyChanged += (_, change) =>
             {
-                if (change.PropertyName == nameof(Tool.IsRunning) || (change.PropertyName == nameof(Tool.ShowsMark) && tool.IsRunning))
+                if (change.PropertyName == nameof(Tool.IsRunning) || (tool.IsRunning && change.PropertyName is (nameof(Tool.ShowsMark) or nameof(Tool.StopShortcut))))
                     Changed?.Invoke();
             };
         }

@@ -9,6 +9,8 @@ public sealed class StopSwitch(IHotkeyService hotkeys, LiveSettings<MachineSetti
     private const string Id = "stop";
     private readonly HashSet<Tool> running = [];
 
+    public event Action? Changed;
+
     public string Shortcut => machine.Current.StopShortcut;
 
     /// <summary>Call before a tool starts. Returns a message for the user when it must not.</summary>
@@ -41,6 +43,7 @@ public sealed class StopSwitch(IHotkeyService hotkeys, LiveSettings<MachineSetti
         if (running.Count == 0)
             hotkeys.Unregister(Id);
         machine.Update(m => m with { StopShortcut = text });
+        Changed?.Invoke();
         return null;
     }
 

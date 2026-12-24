@@ -12,6 +12,7 @@ public interface IMouse
     /// <summary>In physical pixels.</summary>
     PixelPoint Position { get; }
     bool AnyButtonDown { get; }
+    bool AnyKeyDown { get; }
 
     /// <summary>How long since any mouse or keyboard input, Deck's own included.</summary>
     TimeSpan IdleFor { get; }
