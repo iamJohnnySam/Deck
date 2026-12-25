@@ -13,7 +13,7 @@
                     PreviewMouseLeftButtonDown="OnItemPressed" PreviewMouseMove="OnItemDragged">
                 <!-- An empty menu makes Windows raise ContextMenuOpening for right-click, the Menu key and Shift+F10. -->
                 <Button.ContextMenu>
-                    <ContextMenu />
+                    <toolbar:BarMenu />
                 </Button.ContextMenu>
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource StripButton}">
@@ -128,11 +128,11 @@
         <!-- The gaps between islands take right-clicks and dropped items. Apps and pins have their own menus. -->
         <DockPanel x:Name="Bar" Background="#01000000" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop" KeyboardNavigation.DirectionalNavigation="Cycle">
             <DockPanel.ContextMenu>
-                <ContextMenu Opened="OnStripMenuOpened" Closed="OnMenuClosed">
+                <toolbar:BarMenu Opened="OnStripMenuOpened" Closed="OnMenuClosed">
                     <MenuItem Header="Pin an item..." Click="OnPinItem" />
                     <Separator />
                     <MenuItem Header="Settings..." Click="OnSettings" />
-                </ContextMenu>
+                </toolbar:BarMenu>
             </DockPanel.ContextMenu>
             <ContentControl x:Name="OwnIsland" Style="{StaticResource Island}">
                 <StackPanel Margin="{DynamicResource IslandPad}" Orientation="{Binding Flow, RelativeSource={RelativeSource AncestorType=toolbar:ToolbarWindow}}">

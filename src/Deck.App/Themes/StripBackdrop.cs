@@ -30,13 +30,15 @@ public sealed class StripBackdrop : FrameworkElement
     }
 
     /// <summary>Paints a theme, letting what is already there show through its gradient but not its pattern.</summary>
-    internal static void Draw(DrawingContext dc, ColourTheme theme, Rect area, double strength)
+    internal static void Draw(DrawingContext dc, ColourTheme theme, Rect area, double strength, bool isLevel = false)
     {
+        // A level bar is a tall one lying on its side, so that its colours and pattern run along it.
+        dc.PushTransform(new MatrixTransform(isLevel ? new(0, 1, 1, 0, area.X, area.Y) : new(1, 0, 0, 1, area.X, area.Y)));
+        area = isLevel ? new(0, 0, area.Height, area.Width) : new(area.Size);
         dc.PushOpacity(strength);
         dc.DrawRectangle(Gradient(theme), null, area);
         dc.Pop();
-        dc.PushTransform(new TranslateTransform(area.X, area.Y));
-        DrawPattern(dc, theme.Pattern, new(area.Size));
+        DrawPattern(dc, theme.Pattern, area);
         dc.Pop();
     }
 

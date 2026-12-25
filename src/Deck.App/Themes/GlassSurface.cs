@@ -71,7 +71,7 @@ public sealed class GlassSurface : FrameworkElement
 
         if (Theme is { } theme)
         {
-            StripBackdrop.Draw(dc, theme, area, hasFrost ? ColourTheme.TintStrength(theme.Pattern) : 1);
+            StripBackdrop.Draw(dc, theme, area, hasFrost ? ColourTheme.TintStrength(theme.Pattern) : 1, area.Width > area.Height);
         }
         else
         {

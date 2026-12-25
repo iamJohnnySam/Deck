@@ -468,14 +468,7 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
             menu.Items.Add(choice);
         }
 
-        menu.PlacementTarget = button;
-        menu.Placement = side switch
-        {
-            Side.Left => PlacementMode.Right,
-            Side.Right => PlacementMode.Left,
-            Side.Top => PlacementMode.Bottom,
-            _ => PlacementMode.Top,
-        };
+        BarMenu.PlaceBeside(button, side);
         menuHold.Opened(menu);
         menu.Closed -= OnMenuClosed;
         menu.Closed += OnMenuClosed;
