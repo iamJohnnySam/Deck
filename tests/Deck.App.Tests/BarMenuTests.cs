@@ -2,6 +2,7 @@ using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Deck.App.Toolbar;
@@ -41,6 +42,10 @@ public sealed class BarMenuTests
         Assert.Equal(expected, ContextMenuService.GetPlacement(button));
         Assert.Same(button, ContextMenuService.GetPlacementTarget(button));
     });
+
+    [Fact]
+    public void Button_the_bar_has_just_replaced_has_no_item() => OnWindowThread(() =>
+        Assert.Null(ToolbarWindow.ItemOf(new Button { DataContext = BindingOperations.DisconnectedSource })));
 
     private static void OnWindowThread(Action test)
     {

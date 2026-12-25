@@ -8,7 +8,7 @@ namespace Deck.App.Themes;
 public sealed class GlassSurface : FrameworkElement
 {
     private const int ShadowReach = 9;
-    private static readonly Brush Shadow = Frozen(Color.FromArgb(9, 0, 0, 0));
+    private static readonly Brush Shadow = Frozen(Color.FromArgb(5, 0, 0, 0));
     private static readonly Pen Rim = FrozenPen(Color.FromArgb(46, 255, 255, 255));
     private static readonly Pen CoverRim = FrozenPen(Color.FromArgb(56, 128, 128, 128));
 

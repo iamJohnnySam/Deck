@@ -442,11 +442,13 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
         NativeMethods.SetWindowLong(handle, NativeMethods.GwlExStyle, on ? style | (nint)flag : style & ~(nint)flag);
     }
 
-    private static StripItem ItemOf(object sender) => (StripItem)((FrameworkElement)sender).DataContext;
+    /// <summary>The app or pin a button stands for, or null when the bar has just been drawn again without that button.</summary>
+    public static StripItem? ItemOf(object sender) => ((FrameworkElement)sender).DataContext as StripItem;
 
     private void OnItemClick(object sender, RoutedEventArgs e)
     {
-        var item = ItemOf(sender);
+        if (ItemOf(sender) is not { } item)
+            return;
         if (item.Pin is null)
             viewModel.ActivateApp(item.Id);
         else
@@ -456,7 +458,12 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
     private void OnItemMenu(object sender, ContextMenuEventArgs e)
     {
         var button = (Button)sender;
-        var item = ItemOf(sender);
+        if (ItemOf(sender) is not { } item)
+        {
+            e.Handled = true;
+            return;
+        }
+
         var menu = button.ContextMenu!;
         menu.Items.Clear();
         foreach (var entry in item.Menu)

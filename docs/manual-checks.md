@@ -51,3 +51,9 @@ Checks that need a real screen, mouse or sign-in. Run them against a Release bui
 | After a colour theme change, open or closed, the bar's buttons are still there for a screen reader | Passed 2026-12-25 through UI Automation, not with a real screen reader |
 | The first opening of a panel app shows no black box | Passed 2026-12-25, three times |
 | A pin whose folder appears after Deck started gets its icon | Passed 2026-12-25 |
+| The bar and its panel draw correctly on the right, left, top and bottom | Passed 2026-12-25 on one monitor |
+| Panels grow out of their icon and shrink back into it, also after quick changes of mind | Passed 2026-12-25 |
+| Right-click menus on the bar are readable and open beside it | Passed 2026-12-25 by keyboard, on the right |
+| Glass and islands under a Windows high contrast theme | Not yet checked |
+| Icons lift under a real mouse, and pins can be dragged along a level bar | Not yet checked |
+| The Wallpaper theme follows a change of desktop picture | Not yet checked |
