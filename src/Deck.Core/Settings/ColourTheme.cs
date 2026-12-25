@@ -30,6 +30,9 @@ public sealed record ColourTheme(string Id, string Name, string Accent, IReadOnl
 
     public static string PatternColour(StripPattern pattern) => pattern == StripPattern.Web ? "#C8CBD0" : "#FFFFFF";
 
+    /// <summary>How much of the blurred desktop a theme covers.</summary>
+    public static double TintStrength(StripPattern pattern) => pattern == StripPattern.None ? 0.62 : 0.8;
+
     /// <summary>How strongly a pattern is drawn over the bar.</summary>
     public static double PatternStrength(StripPattern pattern) => pattern switch
     {
@@ -79,7 +82,7 @@ public sealed record ThemeColours(Rgb Bg, Rgb Panel, Rgb Sunken, Rgb Ink, Rgb Mu
         for (var amount = 0.0; amount < 1; amount += 0.05)
         {
             var candidate = colour.Mix(White, amount);
-            if (stops.All(s => AccentPalette.Contrast(candidate, s) >= 3))
+            if (stops.All(s => AccentPalette.Contrast(candidate, s) >= 5.5))
                 return candidate;
         }
 

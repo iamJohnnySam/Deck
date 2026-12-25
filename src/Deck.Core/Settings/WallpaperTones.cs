@@ -3,7 +3,8 @@ namespace Deck.Core.Settings;
 /// <summary>Turns a small copy of the desktop picture into frosted glass and a theme. Pixels are blue, green, red, alpha.</summary>
 public static class WallpaperTones
 {
-    private const double IconContrast = 4.5;
+    /// <summary>More than white icons need by themselves, because an icon under the pointer sits on a lighter patch.</summary>
+    private const double IconContrast = 8;
     private const int HueSteps = 24;
     private static readonly Rgb White = new(255, 255, 255);
     private static readonly Rgb Black = new(0, 0, 0);

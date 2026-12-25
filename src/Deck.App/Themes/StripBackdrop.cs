@@ -25,8 +25,18 @@ public sealed class StripBackdrop : FrameworkElement
 
         var area = new Rect(RenderSize);
         dc.PushClip(new RectangleGeometry(area, CornerRadius, CornerRadius));
+        Draw(dc, theme, area, 1);
+        dc.Pop();
+    }
+
+    /// <summary>Paints a theme, letting what is already there show through its gradient but not its pattern.</summary>
+    internal static void Draw(DrawingContext dc, ColourTheme theme, Rect area, double strength)
+    {
+        dc.PushOpacity(strength);
         dc.DrawRectangle(Gradient(theme), null, area);
-        DrawPattern(dc, theme.Pattern, area);
+        dc.Pop();
+        dc.PushTransform(new TranslateTransform(area.X, area.Y));
+        DrawPattern(dc, theme.Pattern, new(area.Size));
         dc.Pop();
     }
 

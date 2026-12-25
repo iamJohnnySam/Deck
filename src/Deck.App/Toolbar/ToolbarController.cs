@@ -10,7 +10,9 @@ public interface IToolbarSurface
     /// <summary>Fits an open toolbar to its monitor after a display change.</summary>
     void Refit(MonitorInfo monitor);
     void Hide();
-    PixelRect Bounds { get; }
+
+    /// <summary>Whether a point is on the open toolbar.</summary>
+    bool Contains(PixelPoint point);
 
     /// <summary>True while the user is editing a field.</summary>
     bool HasActiveInput { get; }
@@ -58,7 +60,7 @@ public sealed class ToolbarController(
         }
 
         autoClose.Delay = TimeSpan.FromMilliseconds(settings.Current.CloseDelayMs);
-        if (IsOpen && autoClose.Update(surface.Bounds.Contains(position), Hold, now))
+        if (IsOpen && autoClose.Update(surface.Contains(position), Hold, now))
             Close();
     }
 

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using Deck.Core.Motion;
 using Deck.Core.Settings;
 using Microsoft.Win32;
 
@@ -10,12 +11,15 @@ public sealed class ThemeService : IDisposable
 {
     private readonly Application application;
     private readonly LiveSettings<AppearanceSettings> appearance;
+    private readonly Wallpaper? wallpaper;
     private (bool Dark, Rgb Accent)? applied;
 
-    public ThemeService(Application application, LiveSettings<AppearanceSettings> appearance)
+    public ThemeService(Application application, LiveSettings<AppearanceSettings> appearance, Wallpaper? wallpaper = null)
     {
-        (this.application, this.appearance) = (application, appearance);
+        (this.application, this.appearance, this.wallpaper) = (application, appearance, wallpaper);
         appearance.Changed += Apply;
+        if (wallpaper is not null)
+            wallpaper.Changed += Apply;
         SystemEvents.UserPreferenceChanged += OnWindowsChanged;
         Apply();
     }
@@ -27,7 +31,16 @@ public sealed class ThemeService : IDisposable
         _ => WindowsUsesDark(),
     };
 
+    /// <summary>The chosen theme, with the picture's own colours when it follows the wallpaper.</summary>
+    public ColourTheme Theme => Resolve(ColourTheme.Find(appearance.Current.ColourTheme));
+
+    /// <summary>The accent in use. The wallpaper theme brings its own until the user picks one.</summary>
+    public string Accent => Theme.Id == ColourTheme.WallpaperId && appearance.Current.Accent == ColourTheme.Find(ColourTheme.WallpaperId).Accent
+        ? Theme.Accent : appearance.Current.Accent;
+
     public event Action? Applied;
+
+    public ColourTheme Resolve(ColourTheme theme) => theme.Id == ColourTheme.WallpaperId ? wallpaper?.Theme ?? theme : theme;
 
     public void Dispose() => SystemEvents.UserPreferenceChanged -= OnWindowsChanged;
 
@@ -37,9 +50,11 @@ public sealed class ThemeService : IDisposable
     {
         var dark = IsDark;
         var resources = application.Resources;
-        var theme = ColourTheme.Find(appearance.Current.ColourTheme);
+        var theme = Theme;
+        var look = appearance.Current;
+        Mover.Choice = new(look.Feel, look.Speed, look.Animate && SystemParameters.ClientAreaAnimation);
         var colours = ThemeColours.Derive(theme, dark);
-        var palette = AccentPalette.Derive(appearance.Current.Accent, dark, colours.Sunken);
+        var palette = AccentPalette.Derive(Accent, dark, colours.Sunken);
 
         // Built-in styles take the accent from these colours, and only when they load.
         foreach (var key in new[] { SystemColors.AccentColorKey, SystemColors.AccentColorLight1Key, SystemColors.AccentColorLight2Key, SystemColors.AccentColorDark1Key })

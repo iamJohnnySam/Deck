@@ -5,6 +5,7 @@ using Deck.App.Settings;
 using Deck.Core.Apps;
 using Deck.Core.Edge;
 using Deck.Core.Pins;
+using Deck.Core.Motion;
 using Deck.Core.Settings;
 using Deck.Core.Storage;
 using Deck.Core.Tests;
@@ -288,6 +289,25 @@ public sealed class SettingsViewModelTests : IDisposable
 
         vm.Accent = "#0F8A7E";
         Assert.Equal(("web", "#0F8A7E"), (appearance.Current.ColourTheme, appearance.Current.Accent));
+    }
+
+    [Fact]
+    public void Glass_and_movement_are_saved()
+    {
+        var vm = Main_();
+        Assert.True(vm.Glass);
+        (vm.Glass, vm.Feel, vm.Speed) = (false, MotionFeel.Calm, MotionSpeed.Snappy);
+        Assert.Equal((false, MotionFeel.Calm, MotionSpeed.Snappy), (appearance.Current.Glass, appearance.Current.Feel, appearance.Current.Speed));
+    }
+
+    [Fact]
+    public void Drawing_the_theme_list_again_does_not_undo_an_own_accent()
+    {
+        var vm = Main_();
+        vm.Accent = "#0F8A7E";
+        vm.ColourTheme = vm.ColourTheme;
+        vm.ColourTheme = null!;
+        Assert.Equal((ColourTheme.DefaultId, "#0F8A7E"), (appearance.Current.ColourTheme, appearance.Current.Accent));
     }
 
     [Fact]

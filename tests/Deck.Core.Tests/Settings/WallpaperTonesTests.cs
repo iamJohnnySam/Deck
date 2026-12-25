@@ -54,6 +54,27 @@ public class WallpaperTonesTests
         Assert.Equal((a.Accent, string.Join(",", a.Stops)), (b.Accent, string.Join(",", b.Stops)));
     }
 
+    [Fact]
+    public void Icons_stay_readable_on_the_glass_of_every_theme_over_the_brightest_pictures()
+    {
+        foreach (var bright in new Rgb[] { White, new(255, 255, 0), new(0, 255, 255), new(255, 170, 200) })
+        {
+            var pixels = WallpaperTones.Darken(Picture((bright, 1)));
+            var frost = new Rgb(pixels[2], pixels[1], pixels[0]);
+            foreach (var theme in ColourTheme.All)
+            {
+                var c = ThemeColours.Derive(theme, true);
+                foreach (var stop in theme.Stops.Select(Rgb.Parse))
+                {
+                    var glass = frost.Mix(stop, ColourTheme.TintStrength(theme.Pattern));
+                    Assert.True(AccentPalette.Contrast(c.StripAccent, glass) >= 3, $"marker on {theme.Id}: {AccentPalette.Contrast(c.StripAccent, glass)}");
+                    foreach (var overlay in new[] { c.RestStrength, c.HoverStrength, c.ActiveStrength })
+                        Assert.True(AccentPalette.Contrast(White, glass.Mix(c.StripOverlay, overlay)) >= 4.5, $"{theme.Id} at {overlay}: {AccentPalette.Contrast(White, glass.Mix(c.StripOverlay, overlay))}");
+                }
+            }
+        }
+    }
+
     public static IEnumerable<TheoryDataRow<int, int, int>> Colours() =>
         [new(255, 255, 255), new(0, 0, 0), new(128, 128, 128), new(255, 255, 0), new(0, 255, 255), new(255, 0, 0), new(0, 0, 255), new(250, 200, 170)];
 
