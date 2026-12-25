@@ -1,6 +1,12 @@
 namespace Deck.Core.Edge;
 
-public enum Side { Left, Right }
+public enum Side { Left, Right, Top, Bottom }
+
+public static class Sides
+{
+    /// <summary>True when the bar runs across the screen instead of down it.</summary>
+    public static bool IsLevel(this Side side) => side is Side.Top or Side.Bottom;
+}
 
 public readonly record struct PixelPoint(int X, int Y);
 

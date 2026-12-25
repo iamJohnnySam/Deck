@@ -56,6 +56,7 @@ public sealed class ToolbarControllerTests : IDisposable
         public string? ShownOn { get; private set; }
         public bool TookFocus { get; private set; }
         public PixelRect Bounds { get; private set; }
+        public bool Contains(PixelPoint point) => Bounds.Contains(point);
         public bool HasActiveInput { get; set; }
 
         public void Show(MonitorInfo monitor, Side side, bool takeFocus)

@@ -133,10 +133,12 @@ public sealed partial class App : Application
             appSettings.Reload(report.UpdatedLocally);
         };
 
-        var theme = new ThemeService(this, appearance);
-        disposables.Push(theme);
         var monitors = new MonitorService();
         disposables.Push(monitors);
+        var wallpaper = new Wallpaper(monitors, Dispatcher, log);
+        disposables.Push(wallpaper);
+        var theme = new ThemeService(this, appearance, wallpaper);
+        disposables.Push(theme);
         var hotkeys = new HotkeyService();
         disposables.Push(hotkeys);
 
@@ -175,7 +177,7 @@ public sealed partial class App : Application
         AppManager? manager = null;
         windows = new WindowService(CreateWindow);
         var viewModel = new ToolbarViewModel(catalog, appSettings, machine, launcher, windows);
-        var window = new ToolbarWindow(viewModel, appearance);
+        var window = new ToolbarWindow(viewModel, appearance, wallpaper);
         var fullScreen = new FullScreenDetector();
         var controller = new ToolbarController(monitors, pointer, fullScreen, window, machine);
 
@@ -220,7 +222,7 @@ public sealed partial class App : Application
         disposables.Push(new SessionWatch(running.Locked, running.Unlocked));
         var panels = new PanelServices(new PanelBrowser(Path.Combine(paths.Root, "webview")), dataStore, theme, launcher, tray.Tell, clock, log);
         var library = new AppLibrary(Path.Combine(paths.Root, "apps"));
-        var programs = new WindowServices(paths.Data, paths.AppsLive, secretPrefix, () => (theme.IsDark ? "dark" : "light", appearance.Current.Accent));
+        var programs = new WindowServices(paths.Data, paths.AppsLive, secretPrefix, () => (theme.IsDark ? "dark" : "light", theme.Accent));
         manager = new AppManager(library, catalog, appSettings, folderSync, paths, Create);
         manager.LoadInstalled();
         var known = catalog.All;
@@ -413,7 +415,7 @@ public sealed partial class App : Application
         SettingsWindow MainWindow()
         {
             var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root, manager, stopSwitch,
-                new(updates, machine, RestartToUpdate, address => OpenLink("The page", address)));
+                new(updates, machine, RestartToUpdate, address => OpenLink("The page", address)), theme);
             if (sync.Last is { } last)
                 settings.ShowSync(last);
             sync.Finished += settings.ShowSync;

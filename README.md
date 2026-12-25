@@ -30,11 +30,13 @@ Deck works on 64-bit Windows 11, and Windows 10 from version 1809. It starts wit
 - **Mouse mover.** Moves the pointer a little and back when the PC has not been used for a while. Choose the wait, movement, days and hours. It lets go as soon as you take the mouse.
 - **One shortcut stops both:** Ctrl+Alt+S, which you can change. Neither starts without it, and both stop when Windows locks.
 - **Apps you can add.** Make one yourself, or ask any AI to make one with [this guide](docs/BUILD_AN_APP.md). You see what an app asks for before it is added.
-- **Eleven themes**, from colour gradients to matte patterns, each in light or dark, with your own accent colour on top.
+- **Glass islands.** The bar floats in small groups of icons over a blurred copy of your desktop picture, and each panel grows out of the icon you click. Choose springy or calm movement and its speed, or turn it off.
+- **Any side of the screen.** Right by default, or left, top or bottom.
+- **Twelve themes**, from colour gradients to matte patterns, each in light or dark, with your own accent colour on top. One takes its colours from your desktop picture.
 - **Settings for each item.** Right-click it and choose Settings.
 - **Follows you between PCs.** Choose a synced folder, such as Google Drive or OneDrive, and your look, notes and app settings go with you.
 
-![Deck's appearance settings, showing the Web theme and the other colour themes](docs/images/settings.png)
+![Deck's appearance settings, showing the Ocean theme and the other colour themes](docs/images/settings.png)
 
 ## Add an app
 

@@ -4,10 +4,10 @@ namespace Deck.Core.Edge;
 public sealed class EdgeTrigger
 {
     private const int BandPixels = 2;
-    private const int MaxVerticalDrift = 8;
+    private const int MaxDrift = 8;
 
     private string? monitorId;
-    private int anchorY;
+    private int anchor;
     private TimeSpan? restingSince;
     private bool blocked;
 
@@ -25,7 +25,7 @@ public sealed class EdgeTrigger
         if (monitor.Id != monitorId)
         {
             blocked = false;
-            Restart(monitor.Id, p, now);
+            Restart(monitor.Id, Along(p, o.Side), now);
         }
 
         // Someone using a scrollbar or dragging is not asking for the toolbar, even if they pause after letting go.
@@ -39,8 +39,8 @@ public sealed class EdgeTrigger
             return null;
         }
 
-        if (restingSince is null || Math.Abs(p.Y - anchorY) > MaxVerticalDrift)
-            Restart(monitor.Id, p, now);
+        if (restingSince is null || Math.Abs(Along(p, o.Side) - anchor) > MaxDrift)
+            Restart(monitor.Id, Along(p, o.Side), now);
 
         if (now - restingSince < o.Dwell)
             return null;
@@ -49,22 +49,33 @@ public sealed class EdgeTrigger
         return monitor.Id;
     }
 
-    private void Restart(string id, PixelPoint p, TimeSpan now)
+    private void Restart(string id, int along, TimeSpan now)
     {
         monitorId = id;
-        anchorY = p.Y;
+        anchor = along;
         restingSince = now;
     }
 
-    private static bool InBand(PixelPoint p, PixelRect b, Side side) =>
-        side == Side.Left ? p.X < b.X + BandPixels : p.X >= b.Right - BandPixels;
+    private static int Along(PixelPoint p, Side side) => side.IsLevel() ? p.X : p.Y;
+
+    private static bool InBand(PixelPoint p, PixelRect b, Side side) => side switch
+    {
+        Side.Left => p.X < b.X + BandPixels,
+        Side.Right => p.X >= b.Right - BandPixels,
+        Side.Top => p.Y < b.Y + BandPixels,
+        _ => p.Y >= b.Bottom - BandPixels,
+    };
 
     private static bool InZone(PixelPoint p, MonitorInfo monitor, EdgeOptions o)
     {
+        var (area, work) = (monitor.Bounds, monitor.WorkArea);
+        var (start, length, first, end) = o.Side.IsLevel() ? (area.X, area.Width, work.X, work.Right) : (area.Y, area.Height, work.Y, work.Bottom);
+
         // The corner beside the taskbar belongs to Windows, and the toolbar does not reach it.
-        if (p.Y < monitor.WorkArea.Y || p.Y >= monitor.WorkArea.Bottom)
+        var along = Along(p, o.Side);
+        if (along < first || along >= end)
             return false;
-        var position = (p.Y - monitor.Bounds.Y) / (double)monitor.Bounds.Height;
+        var position = (along - start) / (double)length;
         return position >= o.ZoneStart && position <= o.ZoneEnd;
     }
 }

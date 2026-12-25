@@ -60,7 +60,7 @@
             <Grid x:Name="Pages" Margin="28,20">
                 <StackPanel>
                     <TextBlock Style="{StaticResource PageTitle}" Text="Appearance" />
-                    <HeaderedContentControl Style="{StaticResource Row}" Header="Theme" VerticalContentAlignment="Top" Tag="Choosing one also sets its accent colour.">
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Theme" VerticalContentAlignment="Top" Tag="Choosing one also sets its accent colour. Wallpaper takes its colours from your desktop picture.">
                         <ListBox ItemsSource="{Binding ColourThemes}" SelectedItem="{Binding ColourTheme}" Background="Transparent" BorderThickness="0" Padding="0"
                                  AutomationProperties.Name="Theme" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemsPanel>
@@ -128,6 +128,9 @@
                             <TextBlock Style="{StaticResource Error}" Margin="0,6,0,0" Text="{Binding AccentError, TargetNullValue=''}" />
                         </StackPanel>
                     </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Frosted glass" Tag="Shows your desktop picture, blurred, behind the bar and its panel.">
+                        <CheckBox IsChecked="{Binding Glass}" AutomationProperties.Name="Frosted glass" />
+                    </HeaderedContentControl>
                     <HeaderedContentControl Style="{StaticResource Row}" Header="Opacity">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Right" Width="56" TextAlignment="Right" Foreground="{DynamicResource Muted}" Text="{Binding OpacityPercent, StringFormat={}{0:0}%}" />
@@ -140,8 +143,14 @@
                             <Slider Minimum="16" Maximum="48" TickFrequency="4" IsSnapToTickEnabled="True" SmallChange="4" LargeChange="8" Value="{Binding IconSize, Delay=100}" AutomationProperties.Name="Icon size" />
                         </DockPanel>
                     </HeaderedContentControl>
-                    <HeaderedContentControl Style="{StaticResource Row}" Header="Animate opening and closing" Tag="Always off when animation effects are off in Windows.">
-                        <CheckBox IsChecked="{Binding Animate}" AutomationProperties.Name="Animate opening and closing" />
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Movement" Tag="Always off when animation effects are off in Windows.">
+                        <CheckBox IsChecked="{Binding Animate}" AutomationProperties.Name="Movement" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Feel" Tag="Calm moves without bouncing." IsEnabled="{Binding Animate}">
+                        <ComboBox ItemsSource="{Binding Feels}" SelectedItem="{Binding Feel}" Width="160" HorizontalAlignment="Left" AutomationProperties.Name="Feel of movement" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Speed" IsEnabled="{Binding Animate}">
+                        <ComboBox ItemsSource="{Binding Speeds}" SelectedItem="{Binding Speed}" Width="160" HorizontalAlignment="Left" AutomationProperties.Name="Speed of movement" />
                     </HeaderedContentControl>
                 </StackPanel>
 
@@ -162,7 +171,7 @@
                             <Slider Minimum="100" Maximum="5000" TickFrequency="100" IsSnapToTickEnabled="True" SmallChange="100" LargeChange="500" Value="{Binding CloseDelayMs, Delay=100}" AutomationProperties.Name="Close after leaving for" />
                         </DockPanel>
                     </HeaderedContentControl>
-                    <HeaderedContentControl Style="{StaticResource Row}" Header="Part of the edge that opens it" Tag="From the top. Useful on the right, to keep clear of scrollbars.">
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Part of the edge that opens it" Tag="From the top, or from the left when the bar is at the top or bottom. Useful to keep clear of scrollbars.">
                         <StackPanel>
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Left" Width="44" Foreground="{DynamicResource Muted}" Text="From" VerticalAlignment="Center" />

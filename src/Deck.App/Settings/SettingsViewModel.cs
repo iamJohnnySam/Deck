@@ -2,10 +2,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Deck.App.Apps;
 using Deck.App.Platform;
+using Deck.App.Themes;
 using Deck.App.Tools;
 using Deck.Core.Apps;
 using Deck.Core.Edge;
 using Deck.Core.Pins;
+using Deck.Core.Motion;
 using Deck.Core.Settings;
 using Deck.Core.Storage;
 
@@ -89,6 +91,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly AppCatalog catalog;
     private readonly AppManager? manager;
     private readonly StopSwitch? stop;
+    private readonly ThemeService? look;
     private IReadOnlyList<IDeckApp> listedApps = [];
 
     public SettingsViewModel(
@@ -101,8 +104,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         string? workingCopy = null,
         AppManager? manager = null,
         StopSwitch? stop = null,
-        AboutViewModel? about = null)
+        AboutViewModel? about = null,
+        ThemeService? look = null)
     {
+        this.look = look;
+        if (look is not null)
+            look.Applied += RefreshAll;
         About = about;
         (this.machine, this.appearance, this.shortcuts, this.windows, this.workingCopy) = (machine, appearance, shortcuts, windows, workingCopy);
         Monitors = [.. monitors.Select((m, i) => new MonitorRow(m, i + 1, machine))];
@@ -143,15 +150,18 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         set => appearance.Update(a => a with { Theme = value });
     }
 
-    public IReadOnlyList<ColourTheme> ColourThemes => ColourTheme.All;
+    public IReadOnlyList<ColourTheme> ColourThemes => [.. ColourTheme.All.Select(Shown)];
 
     public ColourTheme ColourTheme
     {
-        get => ColourTheme.Find(appearance.Current.ColourTheme);
+        get => Shown(ColourTheme.Find(appearance.Current.ColourTheme));
         set
         {
+            // The list clears its choice for a moment when it is drawn again.
+            if (value is null || value.Id == appearance.Current.ColourTheme)
+                return;
             (unfinishedAccent, AccentError) = (null, null);
-            appearance.Update(a => a with { ColourTheme = value.Id, Accent = value.Accent });
+            appearance.Update(a => a with { ColourTheme = value.Id, Accent = ColourTheme.Find(value.Id).Accent });
         }
     }
 
@@ -159,7 +169,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public string Accent
     {
-        get => unfinishedAccent ?? appearance.Current.Accent;
+        get => unfinishedAccent ?? look?.Accent ?? appearance.Current.Accent;
         set
         {
             AccentError = AppearanceSettings.HexColour().IsMatch(value) ? null : "Enter a colour such as #4F7CAC.";
@@ -182,6 +192,27 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     {
         get => appearance.Current.Animate;
         set => appearance.Update(a => a with { Animate = value });
+    }
+
+    public bool Glass
+    {
+        get => appearance.Current.Glass;
+        set => appearance.Update(a => a with { Glass = value });
+    }
+
+    public IReadOnlyList<MotionFeel> Feels { get; } = Enum.GetValues<MotionFeel>();
+    public IReadOnlyList<MotionSpeed> Speeds { get; } = Enum.GetValues<MotionSpeed>();
+
+    public MotionFeel Feel
+    {
+        get => appearance.Current.Feel;
+        set => appearance.Update(a => a with { Feel = value });
+    }
+
+    public MotionSpeed Speed
+    {
+        get => appearance.Current.Speed;
+        set => appearance.Update(a => a with { Speed = value });
     }
 
     public int IconSize
@@ -294,6 +325,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         catalog.Changed -= ListApps;
         machine.Changed -= RefreshAll;
         appearance.Changed -= RefreshAll;
+        if (look is not null)
+            look.Applied -= RefreshAll;
     }
 
     [RelayCommand]
@@ -313,6 +346,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(UnreadableApps));
         Apps = [.. listedApps.Select(a => new AppRow(a.Descriptor, catalog, windows))];
     }
+
+    private ColourTheme Shown(ColourTheme theme) => look?.Resolve(theme) ?? theme;
 
     private void RefreshAll() => OnPropertyChanged(string.Empty);
 

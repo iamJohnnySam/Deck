@@ -13,7 +13,7 @@
                     PreviewMouseLeftButtonDown="OnItemPressed" PreviewMouseMove="OnItemDragged">
                 <!-- An empty menu makes Windows raise ContextMenuOpening for right-click, the Menu key and Shift+F10. -->
                 <Button.ContextMenu>
-                    <ContextMenu />
+                    <toolbar:BarMenu />
                 </Button.ContextMenu>
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource StripButton}">
@@ -67,62 +67,36 @@
                 </Grid>
             </Button>
         </DataTemplate>
+        <ItemsPanelTemplate x:Key="AlongBar">
+            <StackPanel Orientation="{Binding Flow, RelativeSource={RelativeSource AncestorType=toolbar:ToolbarWindow}}" />
+        </ItemsPanelTemplate>
+        <Style x:Key="Island" TargetType="ContentControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Margin" Value="{DynamicResource IslandGap}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentControl">
+                        <Grid>
+                            <themes:GlassSurface Margin="{DynamicResource GlassInset}" Theme="{DynamicResource StripTheme}" />
+                            <ContentPresenter />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="IslandScroller" TargetType="ScrollViewer">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Hidden" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Hidden" />
+        </Style>
     </Window.Resources>
 
-    <Grid ClipToBounds="True">
-        <DockPanel x:Name="Slider">
-            <DockPanel.RenderTransform>
-                <TranslateTransform x:Name="Slide" />
-            </DockPanel.RenderTransform>
-
-            <Border x:Name="Strip" DockPanel.Dock="Left" Background="Transparent" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
-                <!-- For an empty part of the strip. Apps and pins have their own menus. -->
-                <Border.ContextMenu>
-                    <ContextMenu Opened="OnStripMenuOpened" Closed="OnMenuClosed">
-                        <MenuItem Header="Pin an item..." Click="OnPinItem" />
-                        <Separator />
-                        <MenuItem Header="Settings..." Click="OnSettings" />
-                    </ContextMenu>
-                </Border.ContextMenu>
-                <Grid>
-                <themes:StripBackdrop Theme="{DynamicResource StripTheme}" />
-                <DockPanel Margin="8" KeyboardNavigation.DirectionalNavigation="Cycle">
-                    <ToggleButton DockPanel.Dock="Top" Style="{StaticResource StripToggle}" ToolTip="Keep open"
-                                  IsChecked="{Binding KeepOpen}" Content="&#xE718;" />
-                    <Rectangle DockPanel.Dock="Top" Height="1" Margin="6" Fill="{DynamicResource StripLine}" />
-                    <Button DockPanel.Dock="Bottom" Style="{StaticResource StripButton}" ToolTip="Settings"
-                            Command="{Binding OpenSettingsCommand}" Content="&#xE713;" />
-                    <Rectangle DockPanel.Dock="Bottom" Height="1" Margin="6" Fill="{DynamicResource StripLine}" />
-                    <ScrollViewer VerticalScrollBarVisibility="Hidden" Focusable="False">
-                        <StackPanel>
-                            <ItemsControl ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource StripItemTemplate}" Focusable="False" />
-                            <Rectangle Height="1" Margin="6" Fill="{DynamicResource StripLine}">
-                                <Rectangle.Style>
-                                    <Style TargetType="Rectangle">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Apps.Count}" Value="0">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Pins.Count}" Value="0">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Rectangle.Style>
-                            </Rectangle>
-                            <ItemsControl x:Name="PinItems" ItemsSource="{Binding Pins}" ItemTemplate="{StaticResource StripItemTemplate}" Focusable="False" />
-                        </StackPanel>
-                    </ScrollViewer>
-                </DockPanel>
-                </Grid>
-            </Border>
-
-            <!-- The panel slides out from behind the strip. What it shows is set in code, so it can stay until the panel has closed. -->
-            <Grid x:Name="PanelClip" ClipToBounds="True" Visibility="Collapsed">
-            <Border Background="{DynamicResource Panel}">
-                <Border.RenderTransform>
-                    <TranslateTransform x:Name="PanelSlide" />
-                </Border.RenderTransform>
+    <Grid x:Name="Root" ClipToBounds="True">
+        <!-- The panel grows out of the icon it belongs to. What it shows is set in code, so it can stay until the panel has closed. -->
+        <Canvas>
+            <Grid x:Name="PanelBox" Width="340" Visibility="Collapsed">
+                <themes:GlassSurface x:Name="PanelGlass" Radius="18" Cover="{DynamicResource Panel}" />
+                <Grid x:Name="PanelBody">
                 <DockPanel Margin="20,16">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                         <Button DockPanel.Dock="Right" Command="{Binding ClosePanelCommand}" ToolTip="Close panel" AutomationProperties.Name="Close panel"
@@ -143,12 +117,59 @@
                             <Button Content="Pin" Style="{DynamicResource AccentButtonStyle}" Command="{Binding ConfirmNewPinCommand}" Margin="0,0,0,8" MinWidth="64" />
                         </WrapPanel>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                   Text="You can also turn on Keep open and drag programs, files, folders or links onto the strip." />
+                                   Text="You can also turn on Keep open and drag programs, files, folders or links onto the bar." />
                     </StackPanel>
                     <ContentPresenter x:Name="PanelContent" />
                 </DockPanel>
-            </Border>
+                </Grid>
             </Grid>
+        </Canvas>
+
+        <!-- The gaps between islands take right-clicks and dropped items. Apps and pins have their own menus. -->
+        <DockPanel x:Name="Bar" Background="#01000000" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop" KeyboardNavigation.DirectionalNavigation="Cycle">
+            <DockPanel.ContextMenu>
+                <toolbar:BarMenu Opened="OnStripMenuOpened" Closed="OnMenuClosed">
+                    <MenuItem Header="Pin an item..." Click="OnPinItem" />
+                    <Separator />
+                    <MenuItem Header="Settings..." Click="OnSettings" />
+                </toolbar:BarMenu>
+            </DockPanel.ContextMenu>
+            <ContentControl x:Name="OwnIsland" Style="{StaticResource Island}">
+                <StackPanel Margin="{DynamicResource IslandPad}" Orientation="{Binding Flow, RelativeSource={RelativeSource AncestorType=toolbar:ToolbarWindow}}">
+                    <ToggleButton Style="{StaticResource StripToggle}" ToolTip="Keep open" IsChecked="{Binding KeepOpen}" Content="&#xE718;" />
+                    <Button Style="{StaticResource StripButton}" ToolTip="Settings" Command="{Binding OpenSettingsCommand}" Content="&#xE713;" />
+                </StackPanel>
+            </ContentControl>
+            <ContentControl x:Name="AppsIsland">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl" BasedOn="{StaticResource Island}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Apps.Count}" Value="0">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+                <ScrollViewer Style="{StaticResource IslandScroller}" PreviewMouseWheel="OnWheel">
+                    <ItemsControl x:Name="AppItems" Margin="{DynamicResource IslandPad}" ItemsSource="{Binding Apps}" Focusable="False"
+                                  ItemTemplate="{StaticResource StripItemTemplate}" ItemsPanel="{StaticResource AlongBar}" />
+                </ScrollViewer>
+            </ContentControl>
+            <ContentControl x:Name="PinsIsland">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl" BasedOn="{StaticResource Island}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Pins.Count}" Value="0">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+                <ScrollViewer Style="{StaticResource IslandScroller}" PreviewMouseWheel="OnWheel">
+                    <ItemsControl x:Name="PinItems" Margin="{DynamicResource IslandPad}" ItemsSource="{Binding Pins}" Focusable="False"
+                                  ItemTemplate="{StaticResource StripItemTemplate}" ItemsPanel="{StaticResource AlongBar}" />
+                </ScrollViewer>
+            </ContentControl>
         </DockPanel>
     </Grid>
 </Window>

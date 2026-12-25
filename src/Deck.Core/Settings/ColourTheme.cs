@@ -7,6 +7,9 @@ public sealed record ColourTheme(string Id, string Name, string Accent, IReadOnl
 {
     public const string DefaultId = "ocean";
 
+    /// <summary>The theme that takes its colours from the desktop picture. The listed colours stand in until that has been read.</summary>
+    public const string WallpaperId = "wallpaper";
+
     public static IReadOnlyList<ColourTheme> All { get; } =
     [
         new("ocean", "Ocean", "#1583B5", ["#0A3D66", "#0C6491", "#0B7478"]),
@@ -20,11 +23,15 @@ public sealed record ColourTheme(string Id, string Name, string Accent, IReadOnl
         new("terracotta", "Terracotta", "#B9573A", ["#7A3424", "#8E4029"], StripPattern.Waves),
         new("carbon", "Carbon", "#4F7CAC", ["#1B1C1F", "#26282C"], StripPattern.Weave),
         new("graphite", "Graphite", "#55708C", ["#232427", "#232427"]),
+        new(WallpaperId, "Wallpaper", "#55708C", ["#232A33", "#2C3540"]),
     ];
 
     public static ColourTheme Find(string? id) => All.FirstOrDefault(t => t.Id == id) ?? All.First(t => t.Id == DefaultId);
 
     public static string PatternColour(StripPattern pattern) => pattern == StripPattern.Web ? "#C8CBD0" : "#FFFFFF";
+
+    /// <summary>How much of the blurred desktop a theme covers.</summary>
+    public static double TintStrength(StripPattern pattern) => pattern == StripPattern.None ? 0.62 : 0.8;
 
     /// <summary>How strongly a pattern is drawn over the bar.</summary>
     public static double PatternStrength(StripPattern pattern) => pattern switch
@@ -75,7 +82,7 @@ public sealed record ThemeColours(Rgb Bg, Rgb Panel, Rgb Sunken, Rgb Ink, Rgb Mu
         for (var amount = 0.0; amount < 1; amount += 0.05)
         {
             var candidate = colour.Mix(White, amount);
-            if (stops.All(s => AccentPalette.Contrast(candidate, s) >= 3))
+            if (stops.All(s => AccentPalette.Contrast(candidate, s) >= 5.5))
                 return candidate;
         }
 

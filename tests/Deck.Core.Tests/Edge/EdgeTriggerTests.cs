@@ -65,6 +65,38 @@ public class EdgeTriggerTests
         Assert.Equal(opens ? "right" : null, At(1000, x));
     }
 
+    [Theory]
+    [InlineData(Side.Top, 1, true)]
+    [InlineData(Side.Top, 2, false)]
+    [InlineData(Side.Bottom, 1078, true)]
+    [InlineData(Side.Bottom, 1077, false)]
+    public void Top_and_bottom_edges_open_too(Side side, int y, bool opens)
+    {
+        options = options with { Side = side };
+        At(0, 900, y);
+        Assert.Equal(opens ? "right" : null, At(1000, 900, y));
+    }
+
+    [Fact]
+    public void Along_the_bottom_the_zone_and_drift_are_measured_sideways()
+    {
+        options = options with { Side = Side.Bottom, ZoneStart = 0.25, ZoneEnd = 0.75 };
+        At(0, 100, 1079);
+        Assert.Null(At(300, 100, 1079));
+        At(400, 900, 1079);
+        Assert.Null(At(700, 920, 1079));
+        Assert.Equal("right", At(950, 920, 1079));
+    }
+
+    [Fact]
+    public void Bottom_edge_works_below_a_taskbar()
+    {
+        MonitorInfo[] monitors = [new("one", RightBounds, RightBounds with { Height = 1032 }, 1, true)];
+        options = options with { Side = Side.Bottom };
+        trigger.Update(new(900, 1079), false, TimeSpan.Zero, monitors, options);
+        Assert.Equal("one", trigger.Update(new(900, 1079), false, TimeSpan.FromMilliseconds(300), monitors, options));
+    }
+
     [Fact]
     public void Pressing_a_button_at_the_edge_blocks_until_the_pointer_leaves()
     {
