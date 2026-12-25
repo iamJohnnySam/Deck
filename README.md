@@ -1,3 +1,5 @@
+<img src="docs/images/logo.svg" width="96" alt="Deck logo">
+
 # Deck
 
 A free toolbar for Windows that waits at the edge of every monitor and slides out when you want it. It holds your sticky notes, GitHub issues, pinned programs, an auto clicker, a mouse mover, and any app that you or an AI make for it.
