@@ -97,18 +97,27 @@ public sealed class JsonFileStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task File_held_by_another_program_for_a_moment_still_loads()
+    public void File_held_by_another_program_for_a_moment_still_loads()
     {
         using var temp = new TempFolder();
         temp.Write("machine.json", "{ \"dwellMs\": 310 }");
         var holder = new FileStream(temp["machine.json"], FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        var release = Task.Run(async () =>
+
+        // Its own thread, because on a busy PC a shared one can come later than the store is willing to wait.
+        var release = new Thread(() =>
         {
-            await Task.Delay(150);
-            await holder.DisposeAsync();
-        }, TestContext.Current.CancellationToken);
-        Assert.Equal(310, new JsonFileStore(temp.Path, new ManualClock()).Load<MachineSettings>("machine.json").Value.DwellMs);
-        await release;
+            Thread.Sleep(150);
+            holder.Dispose();
+        });
+        release.Start();
+        try
+        {
+            Assert.Equal(310, new JsonFileStore(temp.Path, new ManualClock()).Load<MachineSettings>("machine.json").Value.DwellMs);
+        }
+        finally
+        {
+            release.Join();
+        }
     }
 
     [Fact]
