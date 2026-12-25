@@ -14,6 +14,16 @@ public sealed class PinIcon : Image
     public static readonly DependencyProperty PictureProperty = DependencyProperty.Register(
         nameof(Picture), typeof(string), typeof(PinIcon), new PropertyMetadata(null, (d, _) => ((PinIcon)d).LoadPicture()));
 
+    public PinIcon()
+    {
+        // A synced folder may not be there yet when Deck starts with Windows, so look again each time the toolbar opens.
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible && Source is null && Picture is null)
+                Load();
+        };
+    }
+
     public string? Picture
     {
         get => (string?)GetValue(PictureProperty);

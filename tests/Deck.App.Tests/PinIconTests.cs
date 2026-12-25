@@ -1,6 +1,8 @@
 using System.Runtime.ExceptionServices;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Deck.App.Toolbar;
 using Deck.Core.Tests;
 
@@ -53,4 +55,33 @@ public sealed class PinIconTests : IDisposable
         Assert.Null(new PinIcon { Picture = folder["icon.png"] }.Source);
         Assert.Null(new PinIcon { Picture = folder["missing.png"] }.Source);
     });
+
+    /// <summary>A synced folder may not be there yet when Deck starts with Windows.</summary>
+    [Fact]
+    public void Icon_of_a_file_that_was_not_there_yet_is_read_when_the_toolbar_opens_again() => OnUiThread(() =>
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var icon = new PinIcon { Target = folder["late.txt"] };
+        var window = new Window { Left = -6000, Top = -6000, Width = 100, Height = 100, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Content = icon };
+        window.Show();
+        Pump(() => false, 500);
+        Assert.Null(icon.Source);
+
+        folder.Write("late.txt", "here now");
+        window.Hide();
+        window.Show();
+        Pump(() => icon.Source is not null, 5000);
+        Assert.NotNull(icon.Source);
+        window.Close();
+    });
+
+    private static void Pump(Func<bool> done, int milliseconds)
+    {
+        var end = Environment.TickCount64 + milliseconds;
+        while (!done() && Environment.TickCount64 < end)
+        {
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
+            Thread.Sleep(10);
+        }
+    }
 }
