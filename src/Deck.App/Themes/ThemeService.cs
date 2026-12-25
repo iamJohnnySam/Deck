@@ -65,6 +65,8 @@ public sealed class ThemeService : IDisposable
             }
 
             applied = (dark, palette.Accent);
+            foreach (Window window in application.Windows)
+                ListAccess.Refresh(window);
         }
 
         resources["StripTheme"] = theme;

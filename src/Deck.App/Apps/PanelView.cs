@@ -21,6 +21,7 @@ public sealed class PanelView : Grid, IDisposable
     private readonly Log log;
     private readonly List<string> waiting = [];
     private WebView2CompositionControl? web;
+    private Border? cover;
     private bool pageReady;
     private bool disposed;
 
@@ -68,6 +69,7 @@ public sealed class PanelView : Grid, IDisposable
         StopPage();
         var view = web = new WebView2CompositionControl { DefaultBackgroundColor = PanelColour() };
         Children.Add(view);
+        Children.Add(cover = Cover());
         try
         {
             var environment = await browser.GetAsync(app.Manifest);
@@ -97,12 +99,33 @@ public sealed class PanelView : Grid, IDisposable
         }
     }
 
+    /// <summary>Hides the page while it opens. Until then the browser draws nothing, or a black box.</summary>
+    private Border Cover()
+    {
+        var text = new TextBlock { Text = $"Opening {app.Manifest.Name}...", TextWrapping = TextWrapping.Wrap };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        var over = new Border { Child = text };
+        over.SetResourceReference(Border.BackgroundProperty, "Panel");
+        return over;
+    }
+
+    private async void UncoverSoon()
+    {
+        if (cover is not { } over)
+            return;
+        cover = null;
+
+        // The page is ready a little before its first picture is, and nothing says when that comes.
+        await Task.Delay(200);
+        Children.Remove(over);
+    }
+
     private void StopPage()
     {
         pageReady = false;
         Children.Clear();
         var old = web;
-        web = null;
+        (web, cover) = (null, null);
         old?.Dispose();
     }
 
@@ -140,6 +163,7 @@ public sealed class PanelView : Grid, IDisposable
                 Send(message);
             waiting.Clear();
         };
+        core.NavigationCompleted += (_, _) => UncoverSoon();
         core.ProcessFailed += OnProcessFailed;
         await core.AddScriptToExecuteOnDocumentCreatedAsync(Script);
     }

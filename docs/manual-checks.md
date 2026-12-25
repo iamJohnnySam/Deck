@@ -48,3 +48,6 @@ Checks that need a real screen, mouse or sign-in. Run them against a Release bui
 | Browser sign-in: code, waiting, signed in, refused, sign in again | Passed 2026-12-24 against a stand-in for GitHub. Not yet with a real GitHub App |
 | Right-click an empty part of the bar with a real mouse | Not checked yet |
 | Update from one published release to the next | Not checked yet: needs two of them |
+| After a colour theme change, open or closed, the bar's buttons are still there for a screen reader | Passed 2026-12-25 through UI Automation, not with a real screen reader |
+| The first opening of a panel app shows no black box | Passed 2026-12-25, three times |
+| A pin whose folder appears after Deck started gets its icon | Passed 2026-12-25 |

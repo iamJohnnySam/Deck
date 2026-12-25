@@ -23,6 +23,8 @@ public sealed class PanelConfinementTests : IDisposable
     private readonly TempFolder folder = new();
     private readonly TcpListener listener = new(IPAddress.Loopback, 0);
     private readonly ConcurrentQueue<string> connections = [];
+    private string? whileOpening;
+    private string? onceOpen;
 
     public void Dispose()
     {
@@ -120,6 +122,10 @@ public sealed class PanelConfinementTests : IDisposable
         Assert.Equal("1", (string?)result["finished"]);
         Assert.Empty(connections);
         Assert.NotNull(result["worker"]);
+
+        // The browser draws a black box until it has a picture, so Deck covers it.
+        Assert.Equal("Opening Hostile...", whileOpening);
+        Assert.Null(onceOpen);
     }
 
     private JsonNode RunPage(InstalledApp installed)
@@ -141,6 +147,7 @@ public sealed class PanelConfinementTests : IDisposable
                     Content = app.CreatePanel(new AppSettings(app.Descriptor, data, data)),
                 };
                 window.Show();
+                whileOpening = Words();
                 var deadline = DateTime.UtcNow.AddSeconds(30);
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
                 timer.Tick += (_, _) =>
@@ -148,12 +155,16 @@ public sealed class PanelConfinementTests : IDisposable
                     if (DateTime.UtcNow < deadline && !(File.Exists(file) && File.ReadAllText(file).Contains("finished")))
                         return;
                     timer.Stop();
+                    onceOpen = Words();
                     (window.Content as IDisposable)?.Dispose();
                     window.Close();
                     application.Shutdown();
                 };
                 timer.Start();
                 application.Run();
+
+                string? Words() => ((System.Windows.Controls.Panel)window.Content).Children.OfType<System.Windows.Controls.Border>()
+                    .Select(b => b.Child).OfType<System.Windows.Controls.TextBlock>().SingleOrDefault()?.Text;
             }
             catch (Exception e)
             {
