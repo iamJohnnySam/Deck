@@ -7,6 +7,9 @@ public sealed record ColourTheme(string Id, string Name, string Accent, IReadOnl
 {
     public const string DefaultId = "ocean";
 
+    /// <summary>The theme that takes its colours from the desktop picture. The listed colours stand in until that has been read.</summary>
+    public const string WallpaperId = "wallpaper";
+
     public static IReadOnlyList<ColourTheme> All { get; } =
     [
         new("ocean", "Ocean", "#1583B5", ["#0A3D66", "#0C6491", "#0B7478"]),
@@ -20,6 +23,7 @@ public sealed record ColourTheme(string Id, string Name, string Accent, IReadOnl
         new("terracotta", "Terracotta", "#B9573A", ["#7A3424", "#8E4029"], StripPattern.Waves),
         new("carbon", "Carbon", "#4F7CAC", ["#1B1C1F", "#26282C"], StripPattern.Weave),
         new("graphite", "Graphite", "#55708C", ["#232427", "#232427"]),
+        new(WallpaperId, "Wallpaper", "#55708C", ["#232A33", "#2C3540"]),
     ];
 
     public static ColourTheme Find(string? id) => All.FirstOrDefault(t => t.Id == id) ?? All.First(t => t.Id == DefaultId);

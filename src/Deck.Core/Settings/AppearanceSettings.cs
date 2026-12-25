@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Deck.Core.Motion;
 
 namespace Deck.Core.Settings;
 
@@ -17,8 +18,13 @@ public sealed partial record AppearanceSettings
     public double Opacity { get; init => field = Math.Clamp(value, 0.5, 1); } = 1;
     public int IconSize { get; init => field = Math.Clamp(value, 16, 48); } = 24;
 
+    /// <summary>Shows a blurred copy of the desktop picture behind the theme's colours.</summary>
+    public bool Glass { get; init; } = true;
+
     /// <summary>Slides the toolbar and its panel. Windows' own setting for animations also has to be on.</summary>
     public bool Animate { get; init; } = true;
+    public MotionFeel Feel { get; init; } = MotionFeel.Springy;
+    public MotionSpeed Speed { get; init; } = MotionSpeed.Normal;
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Unknown { get; init; }
