@@ -30,6 +30,19 @@ public sealed partial class App : Application
     private SyncRunner? sync;
     private NotesApp? notes;
     private Log? log;
+    private AppUpdates? appUpdates;
+
+    private async Task CheckAppsAsync()
+    {
+        try
+        {
+            await appUpdates!.CheckAsync();
+        }
+        catch (Exception e)
+        {
+            log?.Error("Could not look for app updates", e);
+        }
+    }
 
     [STAThread]
     private static void Main()
@@ -258,6 +271,12 @@ public sealed partial class App : Application
         var library = new AppLibrary(Path.Combine(paths.Root, "apps"));
         var programs = new WindowServices(paths.Data, paths.AppsLive, secretPrefix, () => (theme.IsDark ? "dark" : "light", theme.Accent));
         manager = new AppManager(library, catalog, appSettings, folderSync, paths, Create);
+
+        // Newer builds of added apps, from the list in Deck's repository and then the person's own lists.
+        var repositoryList = BuildInfo.Repository.Replace("https://github.com/", "https://raw.githubusercontent.com/", StringComparison.Ordinal) + "/main/modules/builds.json";
+        appUpdates = new AppUpdates(() => library.All.Select(a => a.Manifest), () => [repositoryList, .. machine.Current.AppLists],
+            AppUpdates.ReadAsync, Path.Combine(paths.Root, "downloads"), BuildInfo.Version, log);
+        var nextAppCheck = clock.GetUtcNow() + TimeSpan.FromMinutes(1);
         var bundled = BundledModules.Add(Path.Combine(AppContext.BaseDirectory, "modules"), manager, machine);
         manager.LoadInstalled();
         if (bundled.Concat(manager.LoadProblems).ToList() is { Count: > 0 } problems)
@@ -359,6 +378,11 @@ public sealed partial class App : Application
             ShowReminders();
             updates.Tick();
             TickLive();
+            if (machine.Current.CheckForUpdates && clock.GetUtcNow() >= nextAppCheck)
+            {
+                nextAppCheck = clock.GetUtcNow() + TimeSpan.FromDays(1);
+                _ = CheckAppsAsync();
+            }
         };
         TickLive();
         everySecond.Start();
@@ -479,7 +503,7 @@ public sealed partial class App : Application
         SettingsWindow MainWindow()
         {
             var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root, manager, stopSwitch,
-                new(updates, machine, RestartToUpdate, address => OpenLink("The page", address)), theme);
+                new(updates, machine, RestartToUpdate, address => OpenLink("The page", address)), theme, appUpdates);
             if (sync.Last is { } last)
                 settings.ShowSync(last);
             sync.Finished += settings.ShowSync;

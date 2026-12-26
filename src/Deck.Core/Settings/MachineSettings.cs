@@ -42,6 +42,8 @@ public sealed record MachineSettings
     public Dictionary<string, AppState> Apps { get; init => field = value ?? []; } = [];
     /// <summary>The modules that come with Deck that it has added, so one the user removes is not added again.</summary>
     public List<string> ModulesAdded { get; init => field = value ?? []; } = [];
+    /// <summary>Builds lists read after the one in Deck's repository, such as a file on OneDrive for an app that is not public.</summary>
+    public List<string> AppLists { get; init => field = value ?? []; } = [];
 
     /// <summary>Keeps settings written by a newer version of Deck.</summary>
     [JsonExtensionData]

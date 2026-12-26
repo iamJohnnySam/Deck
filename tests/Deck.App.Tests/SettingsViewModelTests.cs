@@ -1,5 +1,6 @@
 using System.Windows.Controls;
 using System.Windows.Input;
+using Deck.App.Apps;
 using Deck.App.Platform;
 using Deck.App.Settings;
 using Deck.Core.Apps;
@@ -461,5 +462,35 @@ public sealed class SettingsViewModelTests : IDisposable
         (settings.Pill, settings.PillMusic, settings.PillVolume, settings.PillTucks, settings.PillPlace) = (false, false, false, false, "Bottom");
         Assert.Equal(appearance.Current with { Pill = false, PillMusic = false, PillVolume = false, PillTucks = false, PillAtBottom = true }, appearance.Current);
         Assert.Equal("Bottom", settings.PillPlace);
+    }
+
+    [Fact]
+    public async Task An_app_with_a_newer_build_offers_an_update_that_opens_the_review()
+    {
+        var zip = System.Text.Encoding.UTF8.GetBytes("zip");
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(zip));
+        var list = $$"""{ "builds": [ { "id": "timer", "name": "Timer", "type": "window", "version": "1.1.0", "file": "https://example.com/t.zip", "sha256": "{{hash}}" } ] }""";
+        var updates = new AppUpdates(
+            () => [AppManifest.Parse("""{ "manifestVersion": 1, "id": "timer", "name": "Timer", "version": "1.0.0", "type": "window", "entry": "t.exe" }""", out _)!],
+            () => ["https://example.com/builds.json"],
+            at => Task.FromResult(at.EndsWith(".zip", StringComparison.Ordinal) ? zip : System.Text.Encoding.UTF8.GetBytes(list)),
+            folder["downloads"], "0.11.0", null);
+        var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts, windows, [Main], updates: updates);
+        var row = settings.Apps.Single(r => r.Id == "timer");
+        Assert.Null(row.UpdateText);
+
+        await updates.CheckAsync();
+        Assert.Equal("Update to 1.1.0", row.UpdateText);
+        await row.UpdateCommand.ExecuteAsync(null);
+        Assert.Equal($"add:{Path.Combine(folder["downloads"], "timer-1.1.0.zip")}", windows.Opened[^1]);
+    }
+
+    [Fact]
+    public void Extra_builds_lists_are_kept_one_a_line()
+    {
+        var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts, windows, [Main]);
+        settings.AppLists = "  D:\\OneDrive\\builds.json \n\n https://example.com/builds.json\n";
+        Assert.Equal([@"D:\OneDrive\builds.json", "https://example.com/builds.json"], machine.Current.AppLists);
+        Assert.Equal("D:\\OneDrive\\builds.json\r\nhttps://example.com/builds.json", settings.AppLists);
     }
 }

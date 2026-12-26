@@ -265,6 +265,9 @@
                                 <HeaderedContentControl Style="{StaticResource Row}" Header="{Binding Name}" Tag="{Binding About}">
                                     <DockPanel>
                                         <Button DockPanel.Dock="Right" Content="Settings..." Command="{Binding OpenSettingsCommand}" />
+                                        <Button DockPanel.Dock="Right" Content="{Binding UpdateText}" Margin="0,0,8,0" Command="{Binding UpdateCommand}"
+                                                Visibility="{Binding HasUpdate, Converter={StaticResource ShowWhen}}" />
+                                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Error}" Text="{Binding UpdateProblem, TargetNullValue=''}" />
                                         <Button DockPanel.Dock="Right" Content="Remove..." Margin="0,0,8,0" Command="{Binding RemoveCommand}"
                                                 Visibility="{Binding IsAdded, Converter={StaticResource ShowWhen}}" />
                                         <StackPanel>
@@ -284,6 +287,10 @@
                         <Button Content="How to make one" Margin="0,0,0,8" Click="OnShowGuide" />
                     </WrapPanel>
                     <TextBlock Style="{StaticResource Hint}" Text="You will see what the app asks for before anything is added." />
+                    <TextBlock Style="{StaticResource Label}" Margin="0,16,0,8" Text="More builds lists" />
+                    <TextBox Text="{Binding AppLists, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="54"
+                             AutomationProperties.Name="More builds lists" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Deck looks for app updates in its own list every day, then in these: one file or web address a line, such as a builds.json on OneDrive for an app that is not public." />
                 </StackPanel>
 
                 <StackPanel>

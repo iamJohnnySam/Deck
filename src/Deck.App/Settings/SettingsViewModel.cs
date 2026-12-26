@@ -31,8 +31,31 @@ public sealed class MonitorRow(MonitorInfo monitor, int number, LiveSettings<Mac
     }
 }
 
-public sealed partial class AppRow(AppDescriptor app, AppCatalog catalog, IWindowService windows) : ObservableObject
+public sealed partial class AppRow(AppDescriptor app, AppCatalog catalog, IWindowService windows, AppUpdates? updates = null) : ObservableObject
 {
+    private AppBuild? Newer => updates?.Available.GetValueOrDefault(app.Id);
+
+    /// <summary>The button's words when a newer build is in a builds list, otherwise null.</summary>
+    public string? UpdateText => Newer is { } build ? $"Update to {build.Version}" : null;
+    public bool HasUpdate => Newer is not null;
+
+    [ObservableProperty]
+    public partial string? UpdateProblem { get; private set; }
+
+    /// <summary>Downloads the build, then shows it in the same review as adding, so nothing changes without the person.</summary>
+    [RelayCommand]
+    private async Task Update()
+    {
+        if (Newer is not { } build)
+            return;
+        UpdateProblem = null;
+        var (path, problem) = await updates!.DownloadAsync(build);
+        if (path is null)
+            UpdateProblem = problem;
+        else
+            windows.AddApp(path);
+    }
+
     public string Id => app.Id;
     public string Name => app.Name;
 
@@ -92,6 +115,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly AppManager? manager;
     private readonly StopSwitch? stop;
     private readonly ThemeService? look;
+    private readonly AppUpdates? updates;
     private IReadOnlyList<IDeckApp> listedApps = [];
 
     public SettingsViewModel(
@@ -105,8 +129,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         AppManager? manager = null,
         StopSwitch? stop = null,
         AboutViewModel? about = null,
-        ThemeService? look = null)
+        ThemeService? look = null,
+        AppUpdates? updates = null)
     {
+        this.updates = updates;
+        if (updates is not null)
+            updates.Changed += ListApps;
         this.look = look;
         if (look is not null)
             look.Applied += RefreshAll;
@@ -123,6 +151,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     }
 
     public AboutViewModel? About { get; }
+
+    /// <summary>Extra builds lists, one a line.</summary>
+    public string AppLists
+    {
+        get => string.Join(Environment.NewLine, machine.Current.AppLists);
+        set => machine.Update(m => m with { AppLists = [.. value.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0)] });
+    }
 
     public static IReadOnlyList<string> AccentPresets { get; } =
         [AppearanceSettings.DefaultAccent, "#D4202E", "#0F8A7E", "#7A5FC8", "#C0436E", "#2B8A55", "#B26A00", "#55595F"];
@@ -359,6 +394,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         appearance.Changed -= RefreshAll;
         if (look is not null)
             look.Applied -= RefreshAll;
+        if (updates is not null)
+            updates.Changed -= ListApps;
     }
 
     [RelayCommand]
@@ -376,7 +413,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         listedApps = catalog.All;
         OnPropertyChanged(nameof(UnreadableApps));
-        Apps = [.. listedApps.Select(a => new AppRow(a.Descriptor, catalog, windows))];
+        Apps = [.. listedApps.Select(a => new AppRow(a.Descriptor, catalog, windows, updates))];
     }
 
     private ColourTheme Shown(ColourTheme theme) => look?.Resolve(theme) ?? theme;
