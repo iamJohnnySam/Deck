@@ -57,3 +57,8 @@ Checks that need a real screen, mouse or sign-in. Run them against a Release bui
 | Glass and islands under a Windows high contrast theme | Not yet checked |
 | Icons lift under a real mouse, and pins can be dragged along a level bar | Not yet checked |
 | The Wallpaper theme follows a change of desktop picture | Not yet checked |
+| The pill draws correctly small, open and tucked, in gradient, patterned and plain themes | Passed 2026-12-26, drawn from its own window |
+| The pill opens under a real mouse, its buttons work, and it closes when the mouse leaves | Not yet checked |
+| The pill shows music with its cover, and the volume as it changes | Not yet checked |
+| The pill keeps away during full screen, except for running tools | Not yet checked |
+| The timer sounds at the end | Not yet checked |

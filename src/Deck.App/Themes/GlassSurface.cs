@@ -13,6 +13,7 @@ public sealed class GlassSurface : FrameworkElement
     private static readonly Pen CoverRim = FrozenPen(Color.FromArgb(56, 128, 128, 128));
 
     public static readonly DependencyProperty ThemeProperty = Register<ColourTheme?>(nameof(Theme), null);
+    public static readonly DependencyProperty HasPatternProperty = Register(nameof(HasPattern), true);
     public static readonly DependencyProperty CoverProperty = Register<Brush?>(nameof(Cover), null);
     public static readonly DependencyProperty RadiusProperty = Register(nameof(Radius), 16.0);
     public static readonly DependencyProperty ShapeProperty = Register<Rect?>(nameof(Shape), null);
@@ -25,6 +26,9 @@ public sealed class GlassSurface : FrameworkElement
 
     /// <summary>Colours the glass like the bar.</summary>
     public ColourTheme? Theme { get => (ColourTheme?)GetValue(ThemeProperty); set => SetValue(ThemeProperty, value); }
+
+    /// <summary>Draws the theme's pattern too. Glass that holds text is easier to read without.</summary>
+    public bool HasPattern { get => (bool)GetValue(HasPatternProperty); set => SetValue(HasPatternProperty, value); }
 
     /// <summary>Colours the glass like a panel, used when there is no theme.</summary>
     public Brush? Cover { get => (Brush?)GetValue(CoverProperty); set => SetValue(CoverProperty, value); }
@@ -71,6 +75,8 @@ public sealed class GlassSurface : FrameworkElement
 
         if (Theme is { } theme)
         {
+            if (!HasPattern)
+                theme = theme with { Pattern = default };
             StripBackdrop.Draw(dc, theme, area, hasFrost ? ColourTheme.TintStrength(theme.Pattern) : 1, area.Width > area.Height);
         }
         else

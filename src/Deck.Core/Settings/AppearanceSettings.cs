@@ -26,6 +26,15 @@ public sealed partial record AppearanceSettings
     public MotionFeel Feel { get; init; } = MotionFeel.Springy;
     public MotionSpeed Speed { get; init; } = MotionSpeed.Normal;
 
+    /// <summary>Shows what is going on in a small capsule on the main monitor.</summary>
+    public bool Pill { get; init; } = true;
+    public bool PillAtBottom { get; init; }
+    public bool PillMusic { get; init; } = true;
+    public bool PillVolume { get; init; } = true;
+
+    /// <summary>Makes music shrink to a thin line until something about it changes.</summary>
+    public bool PillTucks { get; init; } = true;
+
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Unknown { get; init; }
 

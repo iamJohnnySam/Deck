@@ -3,9 +3,11 @@ using System.Windows;
 using System.Windows.Threading;
 using Deck.App.Apps;
 using Deck.App.Notes;
+using Deck.App.Pill;
 using Deck.App.Platform;
 using Deck.App.Settings;
 using Deck.App.Themes;
+using Deck.App.Timer;
 using Deck.App.Toolbar;
 using Deck.App.Tools;
 using Deck.App.Updates;
@@ -171,7 +173,8 @@ public sealed partial class App : Application
             (title, text) => tray!.Tell(title, text),
             (title, text) => tray!.Notify(title, text)));
         sync.Finished += notes.AfterSync;
-        IDeckApp[] builtIn = [notes, .. tools];
+        var timerApp = new TimerApp(clock, appSettings.For, Chime.Ring);
+        IDeckApp[] builtIn = [notes, timerApp, .. tools];
         var catalog = new AppCatalog(args.Contains("--sample-app") ? [.. builtIn, new SampleApp()] : builtIn, machine);
         ShortcutManager? shortcuts = null;
         AppManager? manager = null;
@@ -211,6 +214,29 @@ public sealed partial class App : Application
         var mark = new RunningMark();
         running.Changed += ShowRunning;
         monitors.Changed += ShowRunning;
+        var music = new WindowsMusic(log);
+        var volume = new WindowsVolume(log);
+        disposables.Push(volume);
+        var pill = new PillController(
+            [new ReminderCards(notes), timerApp, new VolumeCards(volume, () => appearance.Current.PillVolume), new ToolCards(tools), new MusicCards(music, () => appearance.Current.PillMusic)],
+            new PillWindow(appearance, wallpaper), monitors, pointer, fullScreen, appearance, machine);
+        running.Changed += pill.Refresh;
+        timerApp.PropertyChanged += (_, _) => pill.Refresh();
+        timerApp.TimeIsUp += () =>
+        {
+            if (!appearance.Current.Pill)
+                tray.Tell("Time is up", "Your timer has ended.");
+        };
+        catalog.Changed += () =>
+        {
+            if (!catalog.IsOn(TimerApp.Description.Id))
+                timerApp.Reset();
+        };
+        appearance.Changed += () =>
+        {
+            pill.Refresh();
+            ShowRunning();
+        };
         var markSide = machine.Current.Side;
         machine.Changed += () =>
         {
@@ -291,7 +317,12 @@ public sealed partial class App : Application
         };
 
         var timer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(30) };
-        timer.Tick += (_, _) => controller.Tick(Now());
+        timer.Tick += (_, _) =>
+        {
+            controller.Tick(Now());
+            timerApp.Tick();
+            pill.Tick(Now());
+        };
         timer.Start();
 
         // .NET remembers the time zone until told otherwise, and reminders follow the clock on the wall.
@@ -299,6 +330,7 @@ public sealed partial class App : Application
         var reminders = new ReminderCard(notes);
         catalog.Changed += TurnNotes;
         notes.DueChanged += ShowReminders;
+        notes.DueChanged += pill.Refresh;
         TurnNotes();
         var everySecond = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         everySecond.Tick += (_, _) =>
@@ -341,7 +373,7 @@ public sealed partial class App : Application
         void ShowReminders()
         {
             var main = monitors.Current.FirstOrDefault(m => m.IsPrimary);
-            reminders.Show(notes.Due.Count > 0 && main is not null && !fullScreen.IsFullScreen(main), main, machine.Current.Side);
+            reminders.Show(!appearance.Current.Pill && notes.Due.Count > 0 && main is not null && !fullScreen.IsFullScreen(main), main, machine.Current.Side);
         }
 
         void Leave()
@@ -375,7 +407,7 @@ public sealed partial class App : Application
         void ShowRunning()
         {
             tray.ShowRunning(running.Summary);
-            mark.Say(running.Mark is { } text ? $"{text}. Press {stopSwitch.Shortcut} to stop." : null,
+            mark.Say(!appearance.Current.Pill && running.Mark is { } text ? $"{text}. Press {stopSwitch.Shortcut} to stop." : null,
                 monitors.Current.FirstOrDefault(m => m.IsPrimary), machine.Current.Side);
         }
 

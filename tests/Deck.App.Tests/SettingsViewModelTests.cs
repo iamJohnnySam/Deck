@@ -445,4 +445,14 @@ public sealed class SettingsViewModelTests : IDisposable
             Closed?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    [Fact]
+    public void Pill_choices_are_saved()
+    {
+        var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts, windows, [Main]);
+        Assert.Equal((true, "Top"), (settings.Pill, settings.PillPlace));
+        (settings.Pill, settings.PillMusic, settings.PillVolume, settings.PillTucks, settings.PillPlace) = (false, false, false, false, "Bottom");
+        Assert.Equal(appearance.Current with { Pill = false, PillMusic = false, PillVolume = false, PillTucks = false, PillAtBottom = true }, appearance.Current);
+        Assert.Equal("Bottom", settings.PillPlace);
+    }
 }
