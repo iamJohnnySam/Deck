@@ -12,23 +12,6 @@ using Deck.Core.Tests;
 
 namespace Deck.App.Tests;
 
-public sealed class FakeHotkeys : IHotkeyService
-{
-    public HashSet<string> TakenByOthers { get; } = [];
-    public Dictionary<string, (string Keys, Action Action)> Registered { get; } = [];
-
-    public bool TryRegister(string id, Shortcut shortcut, Action action)
-    {
-        var keys = shortcut.ToString();
-        if (TakenByOthers.Contains(keys) || Registered.Any(r => r.Key != id && r.Value.Keys == keys))
-            return false;
-        Registered[id] = (keys, action);
-        return true;
-    }
-
-    public void Unregister(string id) => Registered.Remove(id);
-}
-
 [Collection(TestApplication.Collection)]
 public sealed class SettingsViewModelTests : IDisposable
 {

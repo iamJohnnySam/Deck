@@ -1,8 +1,8 @@
 using Deck.Core.Edge;
 
-namespace Deck.Core.Tools;
+using Deck.Core.Tools;
 
-public enum MouseButton { Left, Right, Middle }
+namespace Deck.Modules.AutoClicker;
 
 /// <summary>What the auto clicker does. A count of 0 means until stopped, and no point means wherever the pointer is.</summary>
 public sealed record ClickPlan(MouseButton Button, bool Twice, TimeSpan Every, int Count, PixelPoint? At);

@@ -7,8 +7,9 @@ using Deck.Core.Settings;
 using Deck.Core.Storage;
 using Deck.Core.Tests;
 using Deck.Core.Tools;
+using Deck.App.Tests;
 
-namespace Deck.App.Tests;
+namespace Deck.Modules.Tests;
 
 public sealed class FakeMouse(ManualClock clock) : IMouse
 {
@@ -74,8 +75,8 @@ public sealed class ToolTests : IDisposable
     private readonly LiveSettings<MachineSettings> machine;
     private readonly AppSettingsRegistry registry;
     private readonly StopSwitch stop;
-    private readonly AutoClicker clicker;
-    private readonly MouseMover mover;
+    private readonly AutoClicker.AutoClicker clicker;
+    private readonly MouseMover.MouseMover mover;
 
     public ToolTests()
     {
@@ -85,11 +86,12 @@ public sealed class ToolTests : IDisposable
         registry = new(store, new JsonFileStore(folder["local"], clock));
         stop = new(hotkeys, machine);
         var services = new ToolServices(mouse, screens, stop, clock, registry.For, () => { tickers.Add(new()); return tickers[^1]; });
-        clicker = new(services);
-        mover = new(services);
+        clicker = new(ModuleDescriptor.Of("auto-clicker"), services);
+        mover = new(ModuleDescriptor.Of("mouse-mover"), services);
     }
 
     public void Dispose() => folder.Dispose();
+
 
     private void Set<T>(Tool tool, string key, T value) => Assert.True(registry.For(tool.Descriptor).TrySet(key, SettingDefinition.Json(value), out var error), error);
 
@@ -596,7 +598,37 @@ public sealed class ToolTests : IDisposable
     private RunningTools Watch(out AppCatalog catalog)
     {
         catalog = new([clicker, mover], machine);
-        return new([clicker, mover], catalog);
+        // Deck approves the modules it comes with when it installs them.
+        catalog.Approve("auto-clicker");
+        catalog.Approve("mouse-mover");
+        return new(catalog);
+    }
+
+    [Fact]
+    public void The_tools_keep_their_glyphs() => Assert.Equal(("\uE962", "\uE7C2"), (clicker.Descriptor.Icon, mover.Descriptor.Icon));
+
+    [Fact]
+    public void A_running_tool_stops_when_its_module_is_removed()
+    {
+        _ = Watch(out var catalog);
+        clicker.Start();
+        catalog.Remove("auto-clicker");
+        Assert.False(clicker.IsRunning);
+    }
+
+    [Fact]
+    public void A_tool_put_in_the_catalog_later_is_followed()
+    {
+        var catalog = new AppCatalog([], machine);
+        var tools = new RunningTools(catalog);
+        var changes = 0;
+        tools.Changed += () => changes++;
+        catalog.Put(clicker);
+        clicker.Start();
+        Assert.Equal("Auto clicker is running", tools.Summary);
+        Assert.Equal(1, changes);
+        catalog.SetEnabled("auto-clicker", false);
+        Assert.False(clicker.IsRunning);
     }
 
     [Fact]
@@ -688,47 +720,5 @@ public sealed class ToolTests : IDisposable
         Assert.True(other.CanEdit);
         mover.Start();
         Assert.True(other.CanEdit);     // the mover reads its settings as it goes
-    }
-
-    [Fact]
-    public void Input_matches_the_size_windows_expects() =>
-        Assert.Equal(40, System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.Input>());
-
-    [Fact]
-    public void The_real_timer_keeps_pace_and_is_silent_after_a_stop()
-    {
-        int early = 0, late = 0;
-        var thread = new Thread(() =>
-        {
-            var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
-            var ticker = new PrecisionTicker();
-            var stopped = false;
-            ticker.Start(TimeSpan.FromMilliseconds(5), () => { if (stopped) late++; else early++; });
-            // A call is already queued when this one stops the ticker.
-            var queued = new PrecisionTicker();
-            queued.Start(TimeSpan.FromMilliseconds(5), () => late++);
-            Thread.Sleep(60);
-            queued.Stop();
-            var end = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-            end.Tick += (_, _) =>
-            {
-                if (stopped)
-                {
-                    end.Stop();
-                    dispatcher.InvokeShutdown();
-                }
-
-                stopped = true;
-                ticker.Stop();
-                end.Interval = TimeSpan.FromMilliseconds(100);
-            };
-            end.Start();
-            System.Windows.Threading.Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(20)));
-        Assert.InRange(early, 25, 105);
-        Assert.Equal(0, late);
     }
 }

@@ -5,6 +5,9 @@ using Deck.Core.Edge;
 
 namespace Deck.App.Tools;
 
+/// <summary>A second button on a tool's panel, beside Start.</summary>
+public sealed record ToolAction(string Label, Action Run);
+
 public sealed record ToolServices(IMouse Mouse, IMonitorService Monitors, StopSwitch Switch, TimeProvider Clock, Func<AppDescriptor, AppSettings> Settings, Func<ITicker> NewTicker);
 
 /// <summary>
@@ -40,6 +43,12 @@ public abstract partial class Tool : ObservableObject, IDeckApp, IRunningApp
     /// <summary>What it is doing, or why it is not.</summary>
     [ObservableProperty]
     public partial string Status { get; protected set; } = "";
+
+    /// <summary>A second button for its panel, or null for none.</summary>
+    public virtual ToolAction? SecondAction => null;
+
+    /// <summary>True when it should start as Deck starts.</summary>
+    public virtual bool StartsWithDeck => false;
 
     public string StopShortcut => services.Switch.Shortcut;
     public bool ShowsMark => Settings.Get<bool>("mark");

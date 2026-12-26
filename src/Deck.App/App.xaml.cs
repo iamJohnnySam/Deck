@@ -148,7 +148,6 @@ public sealed partial class App : Application
         var pointer = new PointerService();
         var stopSwitch = new StopSwitch(hotkeys, machine);
         var toolServices = new ToolServices(new Tools.Mouse(pointer), monitors, stopSwitch, clock, appSettings.For, () => new PrecisionTicker());
-        Tool[] tools = [new AutoClicker(toolServices), new MouseMover(toolServices)];
         TrayIcon? tray = null;
         WindowService? windows = null;
         var launcher = new ItemLauncher();
@@ -181,7 +180,7 @@ public sealed partial class App : Application
         var clipboardWatch = new ClipboardWatch();
         disposables.Push(clipboardWatch);
         var clipboardApp = new ClipboardApp(clipboardWatch, appSettings.For);
-        IDeckApp[] builtIn = [clockApp, weatherApp, systemApp, notes, timerApp, clipboardApp, .. tools];
+        IDeckApp[] builtIn = [clockApp, weatherApp, systemApp, notes, timerApp, clipboardApp];
         var catalog = new AppCatalog(args.Contains("--sample-app") ? [.. builtIn, new SampleApp()] : builtIn, machine);
         ShortcutManager? shortcuts = null;
         AppManager? manager = null;
@@ -217,7 +216,7 @@ public sealed partial class App : Application
         shortcuts = new ShortcutManager(hotkeys, machine, catalog, Toggle, OpenApp);
         tray = new TrayIcon(Open, windows.OpenSettings, paused => controller.TriggerPaused = paused, stopSwitch.StopAll, Leave);
         disposables.Push(tray);
-        var running = new RunningTools(tools, catalog);
+        var running = new RunningTools(catalog);
         var mark = new RunningMark();
         running.Changed += ShowRunning;
         monitors.Changed += ShowRunning;
@@ -225,7 +224,7 @@ public sealed partial class App : Application
         var volume = new WindowsVolume(log);
         disposables.Push(volume);
         var pill = new PillController(
-            [new ReminderCards(notes), timerApp, new VolumeCards(volume, () => appearance.Current.PillVolume), new ToolCards(tools), new MusicCards(music, () => appearance.Current.PillMusic)],
+            [new ReminderCards(notes), timerApp, new VolumeCards(volume, () => appearance.Current.PillVolume), new ToolCards(catalog), new MusicCards(music, () => appearance.Current.PillMusic)],
             new PillWindow(appearance, wallpaper), monitors, pointer, fullScreen, appearance, machine);
         running.Changed += pill.Refresh;
         timerApp.PropertyChanged += (_, _) => pill.Refresh();
@@ -259,7 +258,14 @@ public sealed partial class App : Application
         var library = new AppLibrary(Path.Combine(paths.Root, "apps"));
         var programs = new WindowServices(paths.Data, paths.AppsLive, secretPrefix, () => (theme.IsDark ? "dark" : "light", theme.Accent));
         manager = new AppManager(library, catalog, appSettings, folderSync, paths, Create);
+        var bundled = BundledModules.Add(Path.Combine(AppContext.BaseDirectory, "modules"), manager, machine);
         manager.LoadInstalled();
+        if (bundled.Concat(manager.LoadProblems).ToList() is { Count: > 0 } problems)
+        {
+            foreach (var problem in problems)
+                log.Error($"App not loaded: {problem}");
+            tray.Notify(problems.Count == 1 ? "An app could not be loaded" : "Some apps could not be loaded", string.Join(Environment.NewLine, problems));
+        }
         var known = catalog.All;
         catalog.Changed += () =>
         {
@@ -269,7 +275,12 @@ public sealed partial class App : Application
             sync.RequestSoon();
         };
 
-        IDeckApp Create(InstalledApp added) => added.Manifest.Kind == AppKind.Window ? new WindowApp(added, programs) : new PanelApp(added, panels);
+        IDeckApp Create(InstalledApp added) => added.Manifest.Kind switch
+        {
+            AppKind.Window => new WindowApp(added, programs),
+            AppKind.Module => ModuleLoader.Load(added, [toolServices], ModuleLoader.Running),
+            _ => new PanelApp(added, panels),
+        };
 
         instance.OnSignal(() => Dispatcher.BeginInvoke(Open));
 

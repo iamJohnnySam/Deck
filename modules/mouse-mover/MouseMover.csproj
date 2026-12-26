@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Module.props" />
+  <PropertyGroup>
+    <AssemblyName>MouseMover</AssemblyName>
+    <RootNamespace>Deck.Modules.MouseMover</RootNamespace>
+  </PropertyGroup>
+</Project>

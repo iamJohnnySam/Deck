@@ -23,7 +23,6 @@ public sealed partial class ToolPanelViewModel : ObservableObject, IDisposable
     public IReadOnlyList<SettingEditorViewModel> Editors { get; }
     public string ButtonText => Tool.IsRunning ? "Stop" : Tool.StartText;
     public bool CanEdit => !Tool.IsRunning || Tool.ReadsSettingsWhileRunning;
-    public bool CanPickPoint => Tool is AutoClicker;
 
     public void Dispose()
     {
@@ -41,7 +40,7 @@ public sealed partial class ToolPanelViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void PickPoint() => (Tool as AutoClicker)?.PickPoint();
+    private void SecondAction() => Tool.SecondAction?.Run();
 
     private void OnSettingChanged(string key)
     {

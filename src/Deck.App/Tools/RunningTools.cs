@@ -5,13 +5,28 @@ namespace Deck.App.Tools;
 /// <summary>Follows which tools are running, for the tray icon and the mark on screen, and stops one that is turned off.</summary>
 public sealed class RunningTools
 {
-    private readonly IReadOnlyList<Tool> tools;
     private readonly AppCatalog catalog;
+    private readonly HashSet<Tool> followed = [];
 
-    public RunningTools(IReadOnlyList<Tool> tools, AppCatalog catalog)
+    /// <summary>Follows the tools in the catalog, which come and go as modules are added and removed.</summary>
+    public RunningTools(AppCatalog catalog)
     {
-        (this.tools, this.catalog) = (tools, catalog);
-        foreach (var tool in tools)
+        this.catalog = catalog;
+        Follow();
+        catalog.Changed += () =>
+        {
+            // One that left the catalog is stopped too, so a removed module cannot go on clicking.
+            foreach (var tool in followed.Where(t => !Tools.Contains(t) || !IsOn(t)))
+                tool.Stop();
+            Follow();
+        };
+    }
+
+    private IReadOnlyList<Tool> Tools => [.. catalog.All.OfType<Tool>()];
+
+    private void Follow()
+    {
+        foreach (var tool in Tools.Where(followed.Add))
         {
             tool.PropertyChanged += (_, change) =>
             {
@@ -19,35 +34,29 @@ public sealed class RunningTools
                     Changed?.Invoke();
             };
         }
-
-        catalog.Changed += () =>
-        {
-            foreach (var tool in tools.Where(t => !IsOn(t)))
-                tool.Stop();
-        };
     }
 
     public event Action? Changed;
 
     /// <summary>What is running, or null.</summary>
-    public string? Summary => Describe(tools.Where(t => t.IsRunning));
+    public string? Summary => Describe(Tools.Where(t => t.IsRunning));
 
     /// <summary>What the mark on screen says, or null when there is none.</summary>
-    public string? Mark => Describe(tools.Where(t => t.IsRunning && t.ShowsMark));
+    public string? Mark => Describe(Tools.Where(t => t.IsRunning && t.ShowsMark));
 
     /// <summary>Returns a message for the user when a tool that should start with Deck could not.</summary>
     public string? StartWithDeck() =>
-        tools.OfType<MouseMover>().FirstOrDefault(m => m.StartsWithDeck && IsOn(m))?.Start();
+        Tools.FirstOrDefault(t => t.StartsWithDeck && IsOn(t))?.Start();
 
     public void Locked()
     {
-        foreach (var tool in tools)
+        foreach (var tool in Tools)
             tool.Locked();
     }
 
     public void Unlocked()
     {
-        foreach (var tool in tools.Where(IsOn))
+        foreach (var tool in Tools.Where(IsOn))
             tool.Unlocked();
     }
 

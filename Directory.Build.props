@@ -4,6 +4,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- One version for Deck and its libraries, so a module can say which Deck it was built for. A release sets it from its tag. -->
+    <Version>0.11.0</Version>
   </PropertyGroup>
   <PropertyGroup>
     <!-- A fork sets its own, here or as environment variables. Updates come from the releases of this repository. -->

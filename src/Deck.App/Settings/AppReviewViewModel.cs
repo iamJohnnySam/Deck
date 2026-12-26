@@ -9,6 +9,7 @@ namespace Deck.App.Settings;
 public sealed partial class AppReviewViewModel : ObservableObject, IDisposable
 {
     private const string ProgramWarning = "This app is a program. It can do anything you can do on this PC, and Deck cannot limit it. Only continue if you trust where it came from.";
+    private const string ModuleWarning = "This app runs inside Deck. It can do anything you can do on this PC, and Deck cannot limit it. Only continue if you trust where it came from.";
     private AppPackage? package;
     private Func<string?>? confirm;
     private bool disposed;
@@ -111,7 +112,7 @@ public sealed partial class AppReviewViewModel : ObservableObject, IDisposable
     {
         Asks = AppAsk.Describe(app, agreed);
         Text = HasAsks ? "It asks to:" : "It asks for nothing beyond showing itself in Deck.";
-        Warning = app.Kind == AppKind.Window ? ProgramWarning : null;
+        Warning = app.Kind switch { AppKind.Window => ProgramWarning, AppKind.Module => ModuleWarning, _ => null };
     }
 
     private bool CanConfirm() => confirm is not null;

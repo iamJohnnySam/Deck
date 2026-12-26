@@ -102,6 +102,20 @@ public class AppManifestTests
     }
 
     [Fact]
+    public void A_module_names_a_dll()
+    {
+        var app = AppManifest.Parse("""{ "manifestVersion": 1, "id": "a", "name": "A", "version": "1", "type": "module", "entry": "A.dll" }""", out var problems);
+        Assert.Empty(problems);
+        Assert.Equal(AppKind.Module, app!.Kind);
+        Assert.Equal("module", app.Describe("x").Asks[0]);
+        Assert.Equal(["Run inside Deck, with no limits"], AppAsk.Describe(app.Describe("x")));
+    }
+
+    [Fact]
+    public void A_module_entry_must_be_a_dll() =>
+        Assert.Equal(["entry must end in .dll."], ProblemsWith(json => { json["type"] = "module"; json["entry"] = "x.exe"; }));
+
+    [Fact]
     public void Every_problem_is_reported_at_once()
     {
         var problems = ProblemsWith(json => { json["id"] = "NO"; json.Remove("name"); json["permissions"] = new JsonArray("camera"); });

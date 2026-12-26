@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "id": "io.github.iamjohnnysam.viewer",
+  "name": "Viewer",
+  "version": "1.0.0",
+  "author": "iamJohnnySam",
+  "icon": "icon.png",
+  "type": "window",
+  "entry": "Viewer.exe",
+  "actions": [
+    { "id": "open", "label": "Open a file..." },
+    { "id": "register", "label": "Offer Viewer for CAD files in Explorer" },
+    { "id": "unregister", "label": "Stop offering Viewer for CAD files" }
+  ],
+  "settings": [
+    { "key": "units", "label": "Show sizes in", "type": "choice", "choices": ["Millimetres", "Inches"], "default": "Millimetres" },
+    { "key": "decimals", "label": "Decimal places", "type": "number", "default": 2, "min": 0, "max": 6 },
+    { "key": "quality", "label": "Drawing quality", "type": "choice", "choices": ["Fast (slower PCs)", "Balanced", "Detailed"], "default": "Balanced" },
+    { "key": "upAxis", "label": "Up direction of 3D models", "type": "choice", "choices": ["Y", "Z"], "default": "Y" },
+    { "key": "edges", "label": "Show edges when a model opens", "type": "toggle", "default": true },
+    { "key": "density", "label": "Density for mass, in g/cm3 (0 hides mass)", "type": "number", "default": 0, "min": 0, "max": 30 }
+  ]
+}

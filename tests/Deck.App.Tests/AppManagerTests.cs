@@ -108,6 +108,50 @@ public sealed class AppManagerTests : IDisposable
     }
 
     [Fact]
+    public void A_module_that_cannot_load_leaves_the_others()
+    {
+        foreach (var id in new[] { "broken", "fine" })
+            folder.Write($"deck/apps/{id}/deck.json", $$"""{ "manifestVersion": 1, "id": "{{id}}", "name": "{{id}}", "version": "1", "type": "panel", "entry": "index.html" }""");
+        var loading = new AppManager(new AppLibrary(folder["deck/apps"]), catalog, registry, sync, new DeckPaths(folder["deck"]),
+            app => app.Manifest.Id == "broken" ? throw new ModuleException("broken was made for Deck 0.1.0.") : new Added(app));
+        loading.LoadInstalled();
+        Assert.Contains(catalog.All, a => a.Descriptor.Id == "fine");
+        Assert.IsType<NotLoadedApp>(Assert.Single(catalog.All, a => a.Descriptor.Id == "broken"));
+        Assert.Equal(["broken was made for Deck 0.1.0."], loading.LoadProblems);
+    }
+
+    [Fact]
+    public void A_module_that_cannot_load_can_still_be_removed()
+    {
+        folder.Write("deck/apps/broken/deck.json", """{ "manifestVersion": 1, "id": "broken", "name": "Broken", "version": "1", "type": "module", "entry": "a.dll" }""");
+        var loading = new AppManager(new AppLibrary(folder["deck/apps"]), catalog, registry, sync, new DeckPaths(folder["deck"]),
+            _ => throw new ModuleException("Broken was made for Deck 0.1.0."));
+        loading.LoadInstalled();
+        var stand_in = Assert.Single(catalog.All, a => a.Descriptor.Id == "broken");
+        Assert.Equal(AppKind.Module, stand_in.Descriptor.Kind);
+        Assert.Null(loading.Remove("broken", deleteData: false));
+        Assert.False(Directory.Exists(folder["deck/apps/broken"]));
+    }
+
+    [Fact]
+    public void A_module_for_another_Deck_is_refused_before_it_is_added()
+    {
+        var source = Source(type: "module", entry: "app.dll");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Deck.Core.dll"), Path.Combine(source, "app.dll"), overwrite: true);
+        Assert.Null(manager.Open(source, out var problems));
+        Assert.Equal(["Timer was not made for Deck."], problems);
+    }
+
+    [Fact]
+    public async Task Module_comes_with_a_plain_warning()
+    {
+        var source = Source(type: "module", entry: "app.dll");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Deck.TestModule.dll"), Path.Combine(source, "app.dll"), overwrite: true);
+        using var review = await Review(source);
+        Assert.Contains("runs inside Deck", review.Warning);
+    }
+
+    [Fact]
     public async Task Update_shows_both_versions_and_marks_what_is_new()
     {
         await Add(Source());

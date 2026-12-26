@@ -16,6 +16,8 @@ To try it, open Deck, then **Settings > Apps > From a folder...** and choose the
 
 Prefer `panel`. People can see what it may do, and it cannot do more.
 
+A third type, `module`, runs inside Deck itself. It is for parts of Deck, such as the auto clicker, and needs a .NET build. See [Modules](#modules).
+
 ## A complete panel app
 
 `deck.json`:
@@ -81,8 +83,8 @@ Prefer `panel`. People can see what it may do, and it cannot do more.
 | `name` | Yes | Up to 60 characters, and not `Deck` |
 | `version` | Yes | Text, such as `1.0.0` |
 | `author` | No | Up to 100 characters |
-| `type` | Yes | `panel` or `window` |
-| `entry` | Yes | The file to open: `.html` for a panel, `.exe` or `.cmd` for a window |
+| `type` | Yes | `panel`, `window` or `module` |
+| `entry` | Yes | The file to open: `.html` for a panel, `.exe` or `.cmd` for a window, `.dll` for a module |
 | `icon` | No | `.png`, `.jpg` or `.ico` inside the folder. A square PNG of 96 pixels works well |
 | `permissions` | No | Any of `storage`, `notifications`, `links`. See below |
 | `network` | No | Host names a panel may reach, such as `["api.example.com"]`. Each one must be listed in full: no `*`, no `https://`, no IP address or `localhost` |
@@ -177,6 +179,28 @@ Deck starts `entry` in the app's folder and tells it what it needs through envir
 - Opening an app that is already running brings its window forward. For this to work, a `.cmd` file must wait for the program: do not use `start`.
 - To use Python, PowerShell or anything else, start it from a `.cmd` file. Say in your app's description what the user has to install.
 - Never write secrets to files or logs.
+
+## Modules
+
+A module is a .NET library that Deck loads into itself. Its panel sits in the toolbar like any other app, and it uses Deck's own parts, such as the settings window and the safe mouse tools. The auto clicker and the mouse mover in [modules](../modules) are modules, and are the best examples.
+
+- **Full trust.** A module runs inside Deck with no limits. When someone adds one, Deck warns them and asks them to agree to "Run inside Deck, with no limits". The modules that come with Deck need no asking.
+- **Built for one Deck.** A module is built against `Deck.dll` and `Deck.Core.dll`, and only that version of Deck loads it. Any other says the module was made for another Deck and leaves it off, while the rest of Deck carries on. Build it again for each release, with the same version (`-p:Version=1.2.3`).
+- **One app.** The library holds one public class that implements `IDeckApp`, with one public constructor. Deck fills each of the constructor's parameters by type, from the app's own `AppDescriptor` (read from `deck.json`) and `ToolServices`. A parameter of any other type keeps the module off.
+- **Its own files.** Deck reads the library and anything it needs from the module's folder into memory, so the files stay free to be updated or removed while Deck runs. Deck's own libraries are shared: do not bring copies of them.
+
+To build one inside this repository, make a folder in `modules/` with `deck.json` and a project that holds only this:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Module.props" />
+  <PropertyGroup>
+    <AssemblyName>Timer</AssemblyName>
+  </PropertyGroup>
+</Project>
+```
+
+[`Module.props`](../modules/Module.props) builds it against Deck, leaves out what Deck already has, and copies it into Deck's own build output, so that Deck run from there has it. Every module in `modules/` comes with Deck, which adds it for the user at start; a user who removes one does not get it back. A module elsewhere is added like any other app.
 
 ## Check before you share
 

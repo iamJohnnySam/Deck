@@ -1,0 +1,33 @@
+<Project>
+  <!-- What every module that runs inside Deck shares. A module's project imports this; apps that are programs, such as viewer, do not. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+    <ModuleFolderName>$([System.IO.Path]::GetFileName($(MSBuildProjectDirectory)))</ModuleFolderName>
+    <DeckOutput>$(MSBuildThisFileDirectory)../src/Deck.App/bin/$(Configuration)/$(TargetFramework)/</DeckOutput>
+    <!-- Deck loads a module itself, so the module needs no list of what it depends on. -->
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Built against Deck, which is there when the module runs, so Deck is not copied in. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/Deck.App/Deck.App.csproj" Private="false" />
+    <None Include="deck.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Deck shares its own libraries with a module, so a module carries only what Deck does not have. -->
+  <Target Name="LeaveOutWhatDeckHas" AfterTargets="ResolveReferences">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition="Exists('$(DeckOutput)%(ReferenceCopyLocalPaths.DestinationSubPath)')" />
+    </ItemGroup>
+  </Target>
+  <Target Name="PublishWithoutWhatDeckHas" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="Exists('$(DeckOutput)%(ResolvedFileToPublish.RelativePath)')" />
+    </ItemGroup>
+  </Target>
+  <!-- So that Deck run from its own build output has the modules it comes with. -->
+  <Target Name="CopyIntoDeck" AfterTargets="Build">
+    <Copy SourceFiles="$(OutDir)$(TargetFileName);$(OutDir)deck.json"
+          DestinationFolder="$(DeckOutput)modules/$(ModuleFolderName)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

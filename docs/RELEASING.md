@@ -11,7 +11,7 @@
    git push origin v1.2.3
    ```
 
-The [release workflow](../.github/workflows/release.yml) runs the tests, builds the setup program and the update files, and publishes them. Installed copies find the new version within a day. The version number comes from the tag.
+The [release workflow](../.github/workflows/release.yml) runs the tests, builds the setup program and the update files, and publishes them. Installed copies find the new version within a day. The version number comes from the tag. Between releases it is in [Directory.Build.props](../Directory.Build.props), which gives Deck and its modules the same one.
 
 If the workflow stops while it publishes, a draft release can be left behind. Delete that draft on the releases page, and then run the workflow again.
 

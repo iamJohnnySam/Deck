@@ -1,4 +1,4 @@
-namespace Deck.Core.Tools;
+namespace Deck.Modules.MouseMover;
 
 /// <summary>The days and hours a tool may work. A time that passes midnight belongs to the day it started.</summary>
 public sealed record ActiveHours(IReadOnlySet<DayOfWeek> Days, TimeSpan From, TimeSpan Until)

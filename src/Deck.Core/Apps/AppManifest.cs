@@ -13,10 +13,10 @@ public sealed partial record AppManifest(
 {
     public static IReadOnlyList<string> KnownPermissions { get; } = ["storage", "notifications", "links"];
 
-    /// <summary>What the user agrees to. Running as a program counts, so a web page app cannot quietly become one.</summary>
+    /// <summary>What the user agrees to. Running as a program or inside Deck counts, so a web page app cannot quietly become one.</summary>
     public AppDescriptor Describe(string folder) => new(Id, Name, Kind, "\uEA86", Actions, Settings)
     {
-        Asks = [.. Kind == AppKind.Window ? ["program"] : Array.Empty<string>(), .. Permissions, .. Network.Select(h => $"host:{h}")],
+        Asks = [.. Kind switch { AppKind.Window => ["program"], AppKind.Module => ["module"], _ => Array.Empty<string>() }, .. Permissions, .. Network.Select(h => $"host:{h}")],
         Version = Version,
         About = Author.Length == 0 ? $"Version {Version}" : $"Version {Version} by {Author}",
         IconFile = Icon is null ? null : Path.Combine(folder, Icon),
@@ -66,8 +66,9 @@ public sealed partial record AppManifest(
             {
                 "panel" => AppKind.Panel,
                 "window" => AppKind.Window,
+                "module" => AppKind.Module,
                 null => null,
-                _ => Refuse("type must be panel or window."),
+                _ => Refuse("type must be panel, window or module."),
             };
 
             return new(
@@ -80,6 +81,7 @@ public sealed partial record AppManifest(
                 {
                     AppKind.Panel => [".html", ".htm"],
                     AppKind.Window => [".exe", ".cmd"],
+                    AppKind.Module => [".dll"],
                     _ => [],
                 }) ?? "",
                 FilePath(root, "icon", required: false, [".png", ".jpg", ".ico"]),

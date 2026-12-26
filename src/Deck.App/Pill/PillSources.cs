@@ -1,5 +1,6 @@
 using Deck.App.Notes;
 using Deck.App.Tools;
+using Deck.Core.Apps;
 using Deck.Core.Pill;
 
 namespace Deck.App.Pill;
@@ -30,16 +31,18 @@ public sealed class ReminderCards(NotesApp notes) : IPillSource
     }
 }
 
-/// <summary>Tools that send mouse input by themselves, which must always be in sight.</summary>
-public sealed class ToolCards(IReadOnlyList<Tool> tools) : IPillSource
+/// <summary>Tools that send mouse input by themselves, which must always be in sight. Tools come from modules, so they are read from the catalog.</summary>
+public sealed class ToolCards(AppCatalog catalog) : IPillSource
 {
+    private IEnumerable<Tool> Tools => catalog.All.OfType<Tool>();
+
     private static readonly IReadOnlyList<PillButton> Buttons = [new("stop", "Stop", "\uE71A")];
 
-    public IEnumerable<PillCard> Cards(TimeSpan now) => tools.Where(t => t.IsRunning && t.ShowsMark)
+    public IEnumerable<PillCard> Cards(TimeSpan now) => Tools.Where(t => t.IsRunning && t.ShowsMark)
         .Select(t => new PillCard(t.Descriptor.Id, t.Descriptor.Icon, t.Descriptor.Name, PillUrgency.Steady)
         {
             Detail = $"{t.StopShortcut} stops it", Buttons = Buttons, ShowsOverFullScreen = true,
         });
 
-    public void Press(string card, string button) => tools.FirstOrDefault(t => t.Descriptor.Id == card)?.Stop();
+    public void Press(string card, string button) => Tools.FirstOrDefault(t => t.Descriptor.Id == card)?.Stop();
 }

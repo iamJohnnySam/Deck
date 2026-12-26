@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Deck.Core.Apps;
 
-public enum AppKind { BuiltIn, Panel, Window }
+public enum AppKind { BuiltIn, Panel, Window, Module }
 
 public sealed record AppAction(string Id, string Label);
 

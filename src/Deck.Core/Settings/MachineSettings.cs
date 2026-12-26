@@ -40,6 +40,8 @@ public sealed record MachineSettings
     public bool CheckForUpdates { get; init; } = true;
     public List<PinnedItem> Pins { get; init => field = value ?? []; } = [];
     public Dictionary<string, AppState> Apps { get; init => field = value ?? []; } = [];
+    /// <summary>The modules that come with Deck that it has added, so one the user removes is not added again.</summary>
+    public List<string> ModulesAdded { get; init => field = value ?? []; } = [];
 
     /// <summary>Keeps settings written by a newer version of Deck.</summary>
     [JsonExtensionData]
