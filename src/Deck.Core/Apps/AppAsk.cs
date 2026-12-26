@@ -19,6 +19,7 @@ public static class AppAsk
         "notifications" => "Show notifications",
         "links" => "Open web links in your browser",
         "program" => "Run as a program on this PC",
+        "module" => "Run inside Deck, with no limits",
         _ => null,
     };
 }

@@ -108,6 +108,13 @@ public sealed class AppManagerTests : IDisposable
     }
 
     [Fact]
+    public async Task Module_comes_with_a_plain_warning()
+    {
+        using var review = await Review(Source(type: "module", entry: "app.dll"));
+        Assert.Contains("runs inside Deck", review.Warning);
+    }
+
+    [Fact]
     public async Task Update_shows_both_versions_and_marks_what_is_new()
     {
         await Add(Source());
