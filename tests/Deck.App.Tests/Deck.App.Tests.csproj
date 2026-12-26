@@ -12,5 +12,6 @@
     <Using Include="System.IO" />
     <Compile Include="../Deck.Core.Tests/TestSupport.cs" Link="TestSupport.cs" />
     <ProjectReference Include="../../src/Deck.App/Deck.App.csproj" />
+    <ProjectReference Include="../Deck.TestModule/Deck.TestModule.csproj" />
   </ItemGroup>
 </Project>

@@ -225,6 +225,8 @@ public sealed partial class App : Application
         var programs = new WindowServices(paths.Data, paths.AppsLive, secretPrefix, () => (theme.IsDark ? "dark" : "light", theme.Accent));
         manager = new AppManager(library, catalog, appSettings, folderSync, paths, Create);
         manager.LoadInstalled();
+        if (manager.LoadProblems.Count > 0)
+            tray.Notify(manager.LoadProblems.Count == 1 ? "An app could not be loaded" : "Some apps could not be loaded", string.Join(Environment.NewLine, manager.LoadProblems));
         var known = catalog.All;
         catalog.Changed += () =>
         {
@@ -234,7 +236,12 @@ public sealed partial class App : Application
             sync.RequestSoon();
         };
 
-        IDeckApp Create(InstalledApp added) => added.Manifest.Kind == AppKind.Window ? new WindowApp(added, programs) : new PanelApp(added, panels);
+        IDeckApp Create(InstalledApp added) => added.Manifest.Kind switch
+        {
+            AppKind.Window => new WindowApp(added, programs),
+            AppKind.Module => ModuleLoader.Load(added, [toolServices], typeof(App).Assembly.GetName().Version!),
+            _ => new PanelApp(added, panels),
+        };
 
         instance.OnSignal(() => Dispatcher.BeginInvoke(Open));
 

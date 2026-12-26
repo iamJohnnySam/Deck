@@ -108,6 +108,19 @@ public sealed class AppManagerTests : IDisposable
     }
 
     [Fact]
+    public void A_module_that_cannot_load_leaves_the_others()
+    {
+        foreach (var id in new[] { "broken", "fine" })
+            folder.Write($"deck/apps/{id}/deck.json", $$"""{ "manifestVersion": 1, "id": "{{id}}", "name": "{{id}}", "version": "1", "type": "panel", "entry": "index.html" }""");
+        var loading = new AppManager(new AppLibrary(folder["deck/apps"]), catalog, registry, sync, new DeckPaths(folder["deck"]),
+            app => app.Manifest.Id == "broken" ? throw new ModuleException("broken was made for Deck 0.1.0.") : new Added(app));
+        loading.LoadInstalled();
+        Assert.Contains(catalog.All, a => a.Descriptor.Id == "fine");
+        Assert.DoesNotContain(catalog.All, a => a.Descriptor.Id == "broken");
+        Assert.Equal(["broken was made for Deck 0.1.0."], loading.LoadProblems);
+    }
+
+    [Fact]
     public async Task Module_comes_with_a_plain_warning()
     {
         using var review = await Review(Source(type: "module", entry: "app.dll"));

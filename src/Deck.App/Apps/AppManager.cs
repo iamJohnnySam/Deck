@@ -12,10 +12,26 @@ public sealed class AppManager(AppLibrary library, AppCatalog catalog, AppSettin
     /// <summary>Installed apps whose files are damaged. Adding one again repairs it.</summary>
     public IReadOnlyList<string> Unreadable => library.Unreadable;
 
+    /// <summary>Why modules were left out at the last load, in words for the user.</summary>
+    public IReadOnlyList<string> LoadProblems { get; private set; } = [];
+
+    /// <summary>An app that cannot be made is left out, so it cannot stop the others.</summary>
     public void LoadInstalled()
     {
+        List<string> problems = [];
         foreach (var app in library.All.Where(a => !IsBuiltIn(a.Manifest.Id)))
-            catalog.Put(create(app));
+        {
+            try
+            {
+                catalog.Put(create(app));
+            }
+            catch (ModuleException e)
+            {
+                problems.Add(e.Message);
+            }
+        }
+
+        LoadProblems = problems;
     }
 
     /// <summary>Checks a copy of the app. Nothing is installed yet.</summary>
@@ -45,6 +61,10 @@ public sealed class AppManager(AppLibrary library, AppCatalog catalog, AppSettin
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return InUse(package.Manifest.Name, e);
+        }
+        catch (ModuleException e)
+        {
+            return e.Message;
         }
     }
 
