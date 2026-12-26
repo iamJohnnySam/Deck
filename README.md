@@ -26,8 +26,8 @@ Deck works on 64-bit Windows 11, and Windows 10 from version 1809. It starts wit
 - **Sticky notes.** Plain notes, checklists and reminders that float on the desktop in seven colours. Search them in the panel, hide the ones you don't need, and get deleted ones back from the bin for 30 days.
 - **GitHub issues on your desktop.** Tie a note to a repository to see its open issues with their labels, and add a new one without leaving what you are doing. Click an issue to open it in your browser.
 - **Reminders** once or repeating, with snooze. Any you missed while the PC was off are waiting when Deck next starts.
-- **Auto clicker.** Any mouse button, once or twice, from every 10 ms, at the pointer or a fixed point, until you stop it or after a set number.
-- **Mouse mover.** Moves the pointer a little and back when the PC has not been used for a while. Choose the wait, movement, days and hours. It lets go as soon as you take the mouse.
+- **Auto clicker.** A module that comes with Deck. Any mouse button, once or twice, from every 10 ms, at the pointer or a fixed point, until you stop it or after a set number.
+- **Mouse mover.** A module that comes with Deck. Moves the pointer a little and back when the PC has not been used for a while. Choose the wait, movement, days and hours. It lets go as soon as you take the mouse.
 - **One shortcut stops both:** Ctrl+Alt+S, which you can change. Neither starts without it, and both stop when Windows locks.
 - **Apps you can add.** Make one yourself, or ask any AI to make one with [this guide](docs/BUILD_AN_APP.md). You see what an app asks for before it is added.
 - **Glass islands.** The bar floats in small groups of icons over a blurred copy of your desktop picture, and each panel grows out of the icon you click. Choose springy or calm movement and its speed, or turn it off.
@@ -42,7 +42,7 @@ Deck works on 64-bit Windows 11, and Windows 10 from version 1809. It starts wit
 
 Open **Settings > Apps** and choose a zip file or a folder. Try the two in [samples](samples) first.
 
-Ready-made apps that are not built into Deck, such as a CAD and drawing viewer, are in [modules](modules).
+The auto clicker, the mouse mover and other ready-made apps, such as a CAD and drawing viewer, are in [modules](modules). Deck adds its modules for you; you can turn off or remove any of them.
 
 There are two kinds. A **panel** app is a web page inside Deck that can only save data, show notifications, open links or reach the internet if it says so first. A **window** app is an ordinary program with no such limits, so add one only if you trust where it came from.
 
