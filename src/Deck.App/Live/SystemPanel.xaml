@@ -1,0 +1,27 @@
+<UserControl x:Class="Deck.App.Live.SystemPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:live="clr-namespace:Deck.App.Live">
+    <StackPanel>
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Title}" Text="{Binding Processor}" />
+            <TextBlock Style="{StaticResource Label}" VerticalAlignment="Center" Text="Processor" />
+        </DockPanel>
+        <Border Height="84" Margin="0,8,0,0" CornerRadius="8" Background="{DynamicResource Sunken}" ClipToBounds="True">
+            <live:LoadLine Values="{Binding History}" Stroke="{DynamicResource Accent}" />
+        </Border>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="The last minute" />
+        <DockPanel Margin="0,20,0,0">
+            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Title}" Text="{Binding Memory}" />
+            <TextBlock Style="{StaticResource Label}" VerticalAlignment="Center" Text="Memory" />
+        </DockPanel>
+        <Border Height="8" Margin="0,8,0,0" CornerRadius="4" Background="{DynamicResource Sunken}">
+            <Border CornerRadius="4" Background="{DynamicResource Accent}">
+                <Border.RenderTransform>
+                    <ScaleTransform ScaleX="{Binding MemoryPart}" />
+                </Border.RenderTransform>
+            </Border>
+        </Border>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="{Binding MemoryDetail}" />
+    </StackPanel>
+</UserControl>
