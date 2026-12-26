@@ -48,6 +48,7 @@
                      ItemContainerStyle="{StaticResource NavItem}" SelectionChanged="OnPageChosen" AutomationProperties.Name="Settings pages">
                 <ListBoxItem Content="Appearance" />
                 <ListBoxItem Content="Toolbar" />
+                <ListBoxItem Content="Pill" />
                 <ListBoxItem Content="Shortcuts" />
                 <ListBoxItem Content="Startup and files" />
                 <ListBoxItem Content="Apps" />
@@ -193,6 +194,26 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                    </HeaderedContentControl>
+                </StackPanel>
+
+                <StackPanel>
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Pill" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="A small capsule on the main screen that shows what is going on: reminders, timers, running tools, music and volume. Rest the mouse on it for its buttons." />
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Show the pill" Tag="Without it, reminders and running tools show in a corner instead.">
+                        <CheckBox IsChecked="{Binding Pill}" AutomationProperties.Name="Show the pill" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Place" Tag="Goes to the other edge when the bar is on this one." IsEnabled="{Binding Pill}">
+                        <ComboBox ItemsSource="{Binding PillPlaces}" SelectedItem="{Binding PillPlace}" Width="160" HorizontalAlignment="Left" AutomationProperties.Name="Place of the pill" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Music" Tag="From any player that Windows can control." IsEnabled="{Binding Pill}">
+                        <CheckBox IsChecked="{Binding PillMusic}" AutomationProperties.Name="Music" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Tuck music away" Tag="Shrinks to a thin line until the next song." IsEnabled="{Binding Pill}">
+                        <CheckBox IsChecked="{Binding PillTucks}" AutomationProperties.Name="Tuck music away" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Volume" Tag="For a moment after it changes." IsEnabled="{Binding Pill}">
+                        <CheckBox IsChecked="{Binding PillVolume}" AutomationProperties.Name="Volume" />
                     </HeaderedContentControl>
                 </StackPanel>
 

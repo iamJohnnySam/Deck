@@ -215,6 +215,38 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         set => appearance.Update(a => a with { Speed = value });
     }
 
+    public bool Pill
+    {
+        get => appearance.Current.Pill;
+        set => appearance.Update(a => a with { Pill = value });
+    }
+
+    public bool PillMusic
+    {
+        get => appearance.Current.PillMusic;
+        set => appearance.Update(a => a with { PillMusic = value });
+    }
+
+    public bool PillVolume
+    {
+        get => appearance.Current.PillVolume;
+        set => appearance.Update(a => a with { PillVolume = value });
+    }
+
+    public bool PillTucks
+    {
+        get => appearance.Current.PillTucks;
+        set => appearance.Update(a => a with { PillTucks = value });
+    }
+
+    public IReadOnlyList<string> PillPlaces { get; } = ["Top", "Bottom"];
+
+    public string PillPlace
+    {
+        get => PillPlaces[appearance.Current.PillAtBottom ? 1 : 0];
+        set => appearance.Update(a => a with { PillAtBottom = value == PillPlaces[1] });
+    }
+
     public int IconSize
     {
         get => appearance.Current.IconSize;

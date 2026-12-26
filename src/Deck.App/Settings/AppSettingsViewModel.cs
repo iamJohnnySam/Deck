@@ -14,7 +14,7 @@ public static class IconChoices
     [
         "\uE80F", "\uE8B7", "\uE8A5", "\uE71B", "\uE774", "\uE715", "\uE787", "\uE823", "\uE8D4", "\uE77B",
         "\uE722", "\uE714", "\uE8D6", "\uE7FC", "\uE943", "\uE756", "\uE90F", "\uE713", "\uE734", "\uEB51",
-        "\uE753", "\uE896", "\uE749", "\uE8EF", "\uE9D9", "\uE70F", "\uE8FD", "\uE962", "\uE765", "\uE945",
+        "\uE753", "\uE896", "\uE749", "\uE8EF", "\uE9D9", "\uE70F", "\uE8FD", "\uE962", "\uE765", "\uE945", "\uE916",
     ];
 }
 
