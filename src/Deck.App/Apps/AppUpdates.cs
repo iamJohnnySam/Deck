@@ -81,7 +81,7 @@ public sealed class AppUpdates(
                 builds.AddRange(AppBuilds.Parse(text, list, out var found));
                 problems.AddRange(found.Select(p => $"{list}: {p}"));
             }
-            catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException or ArgumentException or NotSupportedException)
+            catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException or ArgumentException or NotSupportedException or FormatException)
             {
                 problems.Add($"{list} could not be read. ({e.Message})");
             }

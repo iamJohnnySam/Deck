@@ -328,6 +328,19 @@ public sealed partial class App : Application
 
         async Task AddByIdAsync(string id)
         {
+            try
+            {
+                await AddAsync(id);
+            }
+            catch (Exception e)
+            {
+                log?.Error($"Could not add {id}", e);
+                tray.Notify("No app was added", $"{id} could not be added. ({e.Message})");
+            }
+        }
+
+        async Task AddAsync(string id)
+        {
             var build = AppDescriptor.IsValidId(id) ? await appUpdates.FindAsync(id) : null;
             if (build is null)
             {

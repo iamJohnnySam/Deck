@@ -72,16 +72,23 @@ public static partial class MinutesMarkdown
 
     private static string Inline(IReadOnlyList<TextPart> parts, bool atStart)
     {
+        // Only the styles that change are marked between parts. Closing and opening the same one would put four stars together,
+        // which reads back as bold twice.
         var text = new StringBuilder();
+        var now = new TextPart("");
         foreach (var part in parts.Where(p => p.Text.Length > 0))
         {
-            var open = (part.Underline ? "<u>" : "") + (part.Strike ? "~~" : "") + (part.Bold ? "**" : "") + (part.Italic ? "*" : "");
-            var close = (part.Italic ? "*" : "") + (part.Bold ? "**" : "") + (part.Strike ? "~~" : "") + (part.Underline ? "</u>" : "");
-            text.Append(open).Append(Escape(part.Text, atStart && text.Length == 0)).Append(close);
+            text.Append(Change(now, part with { Text = "" }));
+            text.Append(Escape(part.Text, atStart && text.Length == 0));
+            now = part with { Text = "" };
         }
 
-        return text.ToString();
+        return text.Append(Change(now, new TextPart(""))).ToString();
     }
+
+    private static string Change(TextPart from, TextPart to) =>
+        (from.Italic && !to.Italic ? "*" : "") + (from.Bold && !to.Bold ? "**" : "") + (from.Strike && !to.Strike ? "~~" : "") + (from.Underline && !to.Underline ? "</u>" : "") +
+        (!from.Underline && to.Underline ? "<u>" : "") + (!from.Strike && to.Strike ? "~~" : "") + (!from.Bold && to.Bold ? "**" : "") + (!from.Italic && to.Italic ? "*" : "");
 
     private static string Escape(string text, bool atStart)
     {

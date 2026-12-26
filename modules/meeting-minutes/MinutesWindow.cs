@@ -23,6 +23,7 @@ public sealed class MinutesWindow : Window
     private readonly DispatcherTimer saveSoon;
     private readonly Dictionary<BitmapSource, string> savedPictures = [];
     private readonly TextBlock status;
+    private bool isChanged;
 
     public MinutesWindow(string file)
     {
@@ -49,7 +50,7 @@ public sealed class MinutesWindow : Window
 
         saveSoon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         saveSoon.Tick += (_, _) => Save();
-        box.TextChanged += (_, _) => { saveSoon.Stop(); saveSoon.Start(); };
+        box.TextChanged += (_, _) => Changed();
 
         status = new TextBlock { Foreground = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center, Margin = new(12, 0, 0, 0) };
         var head = new StackPanel { Margin = new(16, 12, 16, 4) };
@@ -95,16 +96,30 @@ public sealed class MinutesWindow : Window
         return new(Path.GetFileNameWithoutExtension(file), DateOnly.FromDateTime(File.GetLastWriteTime(file)), null, null);
     }
 
+    /// <summary>Only changed minutes are saved, so opening other markdown and closing it leaves it as it was.</summary>
     protected override void OnClosing(CancelEventArgs e)
     {
-        saveSoon.Stop();
-        Save();
+        if (!Save(out var problem) && MessageBox.Show(this, $"These minutes could not be saved. ({problem})\n\nClose them anyway, and lose what was not saved?",
+                meeting.Name, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            e.Cancel = true;
         base.OnClosing(e);
     }
 
-    private void Save()
+    private void Changed()
+    {
+        isChanged = true;
+        saveSoon.Stop();
+        saveSoon.Start();
+    }
+
+    private void Save() => Save(out _);
+
+    private bool Save(out string? problem)
     {
         saveSoon.Stop();
+        problem = null;
+        if (!isChanged)
+            return true;
         try
         {
             var text = MinutesMarkdown.Write(meeting, MinutesDocument.FromDocument(box.Document, SavePicture));
@@ -112,10 +127,14 @@ public sealed class MinutesWindow : Window
             File.WriteAllText(temporary, text);
             File.Move(temporary, file, overwrite: true);
             status.Text = $"Saved {DateTime.Now:HH:mm}";
+            isChanged = false;
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            problem = e.Message;
             status.Text = $"Not saved: {e.Message}";
+            return false;
         }
     }
 
@@ -180,6 +199,7 @@ public sealed class MinutesWindow : Window
         }
 
         box.CaretPosition = after.ContentStart;
+        isChanged = true;
         Save();
     }
 
@@ -198,8 +218,7 @@ public sealed class MinutesWindow : Window
     {
         if (box.CaretPosition.Paragraph is { } paragraph)
             MinutesDocument.MakeHeading(paragraph, !MinutesDocument.HeadingTag.Equals(paragraph.Tag));
-        saveSoon.Stop();
-        saveSoon.Start();
+        Changed();
     }
 
     private void OnKey(object sender, KeyEventArgs e)

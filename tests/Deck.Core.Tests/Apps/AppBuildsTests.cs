@@ -91,4 +91,21 @@ public class AppBuildsTests
         Assert.Equal("fits.zip", AppBuilds.Offer(builds, "m", "1.0.0", "0.11.0")?.File);
         Assert.Null(AppBuilds.Offer(builds, "m", "1.0.0", "0.10.0"));
     }
+
+    [Fact]
+    public void A_version_that_is_not_only_numbers_is_refused_so_it_cannot_name_a_path()
+    {
+        var json = """{ "builds": [ { "id": "a.b", "name": "A", "type": "window", "version": "9.0.0-/../../evil", "file": "A.zip", "sha256": "ab" } ] }""";
+        Assert.Empty(AppBuilds.Parse(json, @"C:\l\builds.json", out var problems));
+        Assert.Contains(problems, p => p.Contains("version", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void An_address_it_cannot_read_leaves_out_only_that_build()
+    {
+        var json = """{ "builds": [ { "id": "a.b", "name": "A", "type": "window", "version": "1.0.0", "file": "http://[bad", "sha256": "ab" }, { "id": "c.d", "name": "C", "type": "window", "version": "1.0.0", "file": "C.zip", "sha256": "cd" } ] }""";
+        var builds = AppBuilds.Parse(json, "https://example.com/builds.json", out var problems);
+        Assert.Equal("c.d", Assert.Single(builds).Id);
+        Assert.Single(problems);
+    }
 }

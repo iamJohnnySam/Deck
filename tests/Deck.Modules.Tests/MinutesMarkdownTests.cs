@@ -71,4 +71,20 @@ public class MinutesMarkdownTests
         Assert.Equal(Path.Combine(folder.Path, "2026-12-26 Plan Q1Q2 (2).md"), MinutesMarkdown.NewFile(folder.Path, meeting));
         Assert.Equal(Path.Combine(folder.Path, "2026-12-26 Plan Q1Q2 files"), MinutesMarkdown.FilesFolder(first));
     }
+
+    public static TheoryData<TextPart[]> Neighbours => new()
+    {
+        new TextPart[] { new("a", Italic: true), new("b", Bold: true, Italic: true), new("c") },
+        new TextPart[] { new("a", Bold: true, Italic: true), new("b", Italic: true), new("c", Bold: true) },
+        new TextPart[] { new("a", Italic: true), new("b", Bold: true), new("c", Italic: true, Strike: true) },
+    };
+
+    [Theory]
+    [MemberData(nameof(Neighbours))]
+    public void Styles_side_by_side_read_back_the_same(TextPart[] parts)
+    {
+        MinuteLine[] lines = [new(parts)];
+        var (_, back) = MinutesMarkdown.Read(MinutesMarkdown.Write(Review, lines));
+        Assert.Equal(Shape(lines), Shape(back));
+    }
 }

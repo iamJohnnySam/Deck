@@ -50,4 +50,17 @@ public class MinutesDocumentTests
         var lines = MinutesDocument.FromDocument(document, saved => saved == picture ? "m files/image-1.png" : null);
         Assert.Equal("m files/image-1.png", lines[^1].Image);
     });
+
+    [Fact]
+    public void Opening_and_closing_minutes_without_a_change_leaves_the_file_as_it_was() => OnUiThread(() =>
+    {
+        using var folder = new Deck.Core.Tests.TempFolder();
+        var file = Path.Combine(folder.Path, "notes.md");
+        const string text = "Someone else's [link](x) and _emphasis_\nnext line\n";
+        File.WriteAllText(file, text);
+        var window = new MinutesWindow(file) { Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        window.Close();
+        Assert.Equal(text, File.ReadAllText(file));
+    });
 }

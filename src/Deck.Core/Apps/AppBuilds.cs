@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Deck.Core.Apps;
 
@@ -9,7 +10,7 @@ namespace Deck.Core.Apps;
 public sealed record AppBuild(string Id, string Name, AppKind Kind, string Version, string? File, string? Sha256, string? Deck);
 
 /// <summary>Reads builds lists such as modules/builds.json, and picks what an installed app can be updated to.</summary>
-public static class AppBuilds
+public static partial class AppBuilds
 {
     /// <summary>Leaves out each build that is wrong, and says why, so one bad entry does not hide the others.</summary>
     /// <param name="listLocation">Where the list was read from, a web address or a file, to find the files it names.</param>
@@ -69,7 +70,8 @@ public static class AppBuilds
         if (kind is null)
             return Fail(out problem, $"{id}: type must be panel, window or module.");
         var version = Text("version");
-        if (version is null || Number(version) is null)
+        // Only numbers, as the version is part of a download's file name.
+        if (version is null || !PlainVersion().IsMatch(version))
             return Fail(out problem, $"{id}: version must be numbers such as 1.2.0.");
         var deck = Text("deck");
         if (kind == AppKind.Module && (deck is null || Number(deck) is null))
@@ -83,7 +85,7 @@ public static class AppBuilds
                 return Fail(out problem, $"{id}: sha256 is missing, so a download could not be checked.");
             file = Resolve(file, listLocation);
             if (file is null)
-                return Fail(out problem, $"{id}: a list on the web may only name files on the web.");
+                return Fail(out problem, $"{id}: file must be a web address, or on the web for a list on the web.");
         }
 
         return new(id, name, kind.Value, version, file, file is null ? null : sha256, deck);
@@ -99,15 +101,26 @@ public static class AppBuilds
     {
         if (IsWeb(listLocation))
         {
-            var address = new Uri(new Uri(listLocation), file);
+            if (!Uri.TryCreate(new Uri(listLocation), file, out var address))
+                return null;
             return IsWeb(address.AbsoluteUri) ? address.AbsoluteUri : null;
         }
 
-        return IsWeb(file) ? file : Path.GetFullPath(file, Path.GetDirectoryName(Path.GetFullPath(listLocation))!);
+        try
+        {
+            return IsWeb(file) ? file : Path.GetFullPath(file, Path.GetDirectoryName(Path.GetFullPath(listLocation))!);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     public static bool IsWeb(string location) =>
         Uri.TryCreate(location, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http";
+
+    [GeneratedRegex(@"^\d{1,9}(\.\d{1,9}){1,3}$")]
+    private static partial Regex PlainVersion();
 
     private static System.Version? Number(string text)
     {
