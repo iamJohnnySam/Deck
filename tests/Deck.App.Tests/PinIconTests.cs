@@ -1,4 +1,3 @@
-using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -8,31 +7,14 @@ using Deck.Core.Tests;
 
 namespace Deck.App.Tests;
 
+[Collection(TestApplication.Collection)]
 public sealed class PinIconTests : IDisposable
 {
     private readonly TempFolder folder = new();
 
     public void Dispose() => folder.Dispose();
 
-    private static void OnUiThread(Action action)
-    {
-        ExceptionDispatchInfo? problem = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception e)
-            {
-                problem = ExceptionDispatchInfo.Capture(e);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        problem?.Throw();
-    }
+    private static void OnUiThread(Action action) => TestApplication.Run(_ => action());
 
     [Fact]
     public void Own_picture_is_shown_and_its_file_stays_free() => OnUiThread(() =>

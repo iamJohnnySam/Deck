@@ -29,6 +29,7 @@ public sealed class FakeHotkeys : IHotkeyService
     public void Unregister(string id) => Registered.Remove(id);
 }
 
+[Collection(TestApplication.Collection)]
 public sealed class SettingsViewModelTests : IDisposable
 {
     private static readonly MonitorInfo Main = new("one", new(0, 0, 1920, 1080), new(0, 0, 1920, 1032), 1, true);
@@ -95,7 +96,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         var editor = ForApp().Editors.Single(e => e.Type == SettingType.Secret);
         string? left = null;
-        var thread = new Thread(() =>
+        TestApplication.Run(_ =>
         {
             var box = new PasswordBox { DataContext = editor };
             SecretEntry.SetIsEnabled(box, true);
@@ -103,9 +104,6 @@ public sealed class SettingsViewModelTests : IDisposable
             box.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, box, null) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
             left = box.Password;
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
         Assert.Equal("", left);
         Assert.Equal("hush", registry.For(clock.Descriptor).GetSecret("token"));
     }

@@ -1,15 +1,14 @@
-using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
-using System.Windows.Threading;
 using Deck.App.Toolbar;
 using Deck.Core.Edge;
 
 namespace Deck.App.Tests;
 
+[Collection(TestApplication.Collection)]
 public sealed class BarMenuTests
 {
     [Fact]
@@ -47,27 +46,5 @@ public sealed class BarMenuTests
     public void Button_the_bar_has_just_replaced_has_no_item() => OnWindowThread(() =>
         Assert.Null(ToolbarWindow.ItemOf(new Button { DataContext = BindingOperations.DisconnectedSource })));
 
-    private static void OnWindowThread(Action test)
-    {
-        ExceptionDispatchInfo? problem = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                test();
-            }
-            catch (Exception e)
-            {
-                problem = ExceptionDispatchInfo.Capture(e);
-            }
-            finally
-            {
-                Dispatcher.CurrentDispatcher.InvokeShutdown();
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        problem?.Throw();
-    }
+    private static void OnWindowThread(Action test) => TestApplication.Run(_ => test());
 }

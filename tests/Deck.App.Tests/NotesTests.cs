@@ -441,6 +441,7 @@ public sealed class NotesAppTests : IDisposable
     }
 }
 
+[Collection(TestApplication.Collection)]
 public class NoteTextTests
 {
     [Fact]
@@ -475,15 +476,7 @@ public class NoteTextTests
     private static T OnUiThread<T>(Func<T> work)
     {
         T result = default!;
-        Exception? problem = null;
-        var thread = new Thread(() =>
-        {
-            try { result = work(); }
-            catch (Exception e) { problem = e; }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        return problem is null ? result : throw problem;
+        TestApplication.Run(_ => result = work());
+        return result;
     }
 }
