@@ -1,0 +1,17 @@
+{
+  "name": "deck-viewer-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/measure.test.mjs"
+  },
+  "dependencies": {
+    "dxf-viewer": "1.0.51",
+    "occt-import-js": "0.0.23",
+    "three": "0.186.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

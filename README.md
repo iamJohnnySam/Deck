@@ -42,6 +42,8 @@ Deck works on 64-bit Windows 11, and Windows 10 from version 1809. It starts wit
 
 Open **Settings > Apps** and choose a zip file or a folder. Try the two in [samples](samples) first.
 
+Ready-made apps that are not built into Deck, such as a CAD and drawing viewer, are in [modules](modules).
+
 There are two kinds. A **panel** app is a web page inside Deck that can only save data, show notifications, open links or reach the internet if it says so first. A **window** app is an ordinary program with no such limits, so add one only if you trust where it came from.
 
 ## Signing in to GitHub

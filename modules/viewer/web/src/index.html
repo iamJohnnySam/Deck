@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <title>Viewer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="toolbar" id="toolbar">
+    <button id="open" title="Open a file (Ctrl+O)">Open</button>
+    <div class="menu" id="recent-menu">
+      <button aria-haspopup="true" title="Files you opened before">Recent ▾</button>
+      <div class="menu-list" id="recent-list"></div>
+    </div>
+
+    <span class="group" data-for="model drawing">
+      <span class="divider"></span>
+      <button id="fit" title="Fit everything in the window (F)">Fit</button>
+    </span>
+    <span class="group" data-for="model">
+      <div class="menu">
+        <button aria-haspopup="true" title="Standard views">View ▾</button>
+        <div class="menu-list">
+          <button data-view="front">Front</button><button data-view="back">Back</button>
+          <button data-view="top">Top</button><button data-view="bottom">Bottom</button>
+          <button data-view="left">Left</button><button data-view="right">Right</button>
+          <button data-view="iso">Isometric</button>
+        </div>
+      </div>
+      <div class="menu">
+        <button aria-haspopup="true" title="How the model is drawn">Display ▾</button>
+        <div class="menu-list">
+          <button data-display="shaded-edges">Shaded with edges</button>
+          <button data-display="shaded">Shaded</button>
+          <button data-display="hidden-lines">Hidden lines removed</button>
+          <button data-display="wireframe">Wireframe</button>
+          <button data-display="transparent">See-through</button>
+        </div>
+      </div>
+      <button id="section" class="toggle" title="Cut the model open (S)">Section</button>
+      <button id="explode" class="toggle" title="Move the parts apart (E)">Explode</button>
+    </span>
+    <span class="group" data-for="model drawing">
+      <button id="measure" class="toggle" title="Measure (M)">Measure</button>
+      <button id="markup" class="toggle" title="Draw on the view">Markup</button>
+    </span>
+    <span class="group" data-for="model">
+      <button id="turntable" class="toggle" title="Turn the model slowly">Spin</button>
+    </span>
+    <span class="group" data-for="model drawing">
+      <span class="divider"></span>
+      <button id="picture" title="Save the view as a picture">Save picture</button>
+      <button id="print" title="Print the view (Ctrl+P)">Print</button>
+    </span>
+    <span class="spacer"></span>
+    <span class="group" data-for="model drawing">
+      <button id="panel-toggle" class="toggle on" title="Show or hide the side panel">Panel</button>
+    </span>
+  </header>
+
+  <div class="markup-bar" id="markup-bar" hidden>
+    <button data-tool="pen" class="on">Pen</button>
+    <button data-tool="arrow">Arrow</button>
+    <button data-tool="box">Box</button>
+    <button data-tool="text">Text</button>
+    <span class="divider"></span>
+    <button data-colour="#e0201b" class="swatch on" style="--c:#e0201b" title="Red"></button>
+    <button data-colour="#1a7f37" class="swatch" style="--c:#1a7f37" title="Green"></button>
+    <button data-colour="#1158c7" class="swatch" style="--c:#1158c7" title="Blue"></button>
+    <button data-colour="#111111" class="swatch" style="--c:#111111" title="Black"></button>
+    <span class="divider"></span>
+    <button id="markup-undo">Undo</button>
+    <button id="markup-clear">Clear</button>
+    <button id="markup-save">Save picture</button>
+    <button id="markup-print">Print</button>
+    <button id="markup-done">Done</button>
+  </div>
+
+  <main>
+    <aside class="panel" id="panel" hidden>
+      <section id="tools-section" hidden>
+        <div id="section-tools" hidden>
+          <h2>Section</h2>
+          <div class="row">
+            <label><input type="radio" name="axis" value="x" checked> X</label>
+            <label><input type="radio" name="axis" value="y"> Y</label>
+            <label><input type="radio" name="axis" value="z"> Z</label>
+            <label><input type="checkbox" id="section-flip"> Flip</label>
+          </div>
+          <input type="range" id="section-offset" min="0" max="1" step="0.001" value="0.5" aria-label="Where to cut">
+        </div>
+        <div id="explode-tools" hidden>
+          <h2>Explode</h2>
+          <input type="range" id="explode-amount" min="0" max="1" step="0.01" value="0.5" aria-label="How far apart">
+        </div>
+        <div id="measure-tools" hidden>
+          <h2>Measure</h2>
+          <p class="hint" id="measure-hint"></p>
+          <div id="measure-result"></div>
+        </div>
+      </section>
+      <section id="tree-section">
+        <h2 id="tree-title">Parts</h2>
+        <div class="part-actions" id="part-actions">
+          <button id="hide">Hide</button>
+          <button id="isolate">Show only</button>
+          <button id="see-through">See-through</button>
+          <button id="show-all">Show all</button>
+        </div>
+        <div class="tree" id="tree" role="tree"></div>
+      </section>
+      <section id="properties-section">
+        <h2>Properties</h2>
+        <dl id="properties"></dl>
+      </section>
+    </aside>
+
+    <div class="stage" id="stage">
+      <div class="start" id="start">
+        <div class="drop">
+          <h1>Open a 3D model or a drawing</h1>
+          <p>STEP, IGES, STL, OBJ, 3MF, glTF, DXF or PDF. Drop a file here, or</p>
+          <button id="start-open" class="primary">Open a file</button>
+          <div class="start-recent" id="start-recent"></div>
+        </div>
+      </div>
+      <div class="busy" id="busy" hidden><div class="spinner"></div><p id="busy-text">Opening</p></div>
+    </div>
+  </main>
+
+  <footer class="status" id="status"></footer>
+  <div class="error" id="error" role="alert" hidden><span id="error-text"></span><button id="error-close" aria-label="Close">✕</button></div>
+  <img id="print-image" alt="">
+
+  <script src="app.js"></script>
+</body>
+</html>

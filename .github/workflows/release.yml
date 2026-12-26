@@ -28,7 +28,11 @@ jobs:
           $releases = @(gh release list --exclude-drafts --exclude-pre-releases --json tagName | ConvertFrom-Json)
           if ($LASTEXITCODE) { exit 1 }
           if ($releases.Count -gt 0) { dotnet vpk download github --repoUrl $env:DeckRepository --token $env:GH_TOKEN --outputDir artifacts/release }
+      - name: Build the modules
+        run: ./modules/viewer/build.ps1
       - name: Build the installer
         run: ./build/package.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v') -Notes "docs/releases/$env:GITHUB_REF_NAME.md"
       - name: Publish
         run: dotnet vpk upload github --repoUrl $env:DeckRepository --token $env:GH_TOKEN --publish --releaseName "Deck $($env:GITHUB_REF_NAME.TrimStart('v'))" --tag $env:GITHUB_REF_NAME --outputDir artifacts/release
+      - name: Attach the modules, for people to add to Deck
+        run: gh release upload $env:GITHUB_REF_NAME modules/viewer/out/Viewer.zip
