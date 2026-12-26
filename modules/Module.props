@@ -1,0 +1,19 @@
+<Project>
+  <!-- What every module that runs inside Deck shares. A module's project imports this; apps that are programs, such as viewer, do not. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+    <ModuleFolderName>$([System.IO.Path]::GetFileName($(MSBuildProjectDirectory)))</ModuleFolderName>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Built against Deck, which is there when the module runs, so Deck is not copied in. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/Deck.App/Deck.App.csproj" Private="false" />
+    <None Include="deck.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- So that Deck run from its own build output has the modules it comes with. -->
+  <Target Name="CopyIntoDeck" AfterTargets="Build">
+    <Copy SourceFiles="$(OutDir)$(TargetFileName);$(OutDir)deck.json"
+          DestinationFolder="$(MSBuildThisFileDirectory)../src/Deck.App/bin/$(Configuration)/$(TargetFramework)/modules/$(ModuleFolderName)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

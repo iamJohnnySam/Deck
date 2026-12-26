@@ -1,30 +1,19 @@
 using System.Globalization;
+using Deck.App.Tools;
 using Deck.Core.Apps;
 using Deck.Core.Edge;
 using Deck.Core.Tools;
 
-namespace Deck.App.Tools;
+namespace Deck.Modules.AutoClicker;
 
 /// <summary>Clicks at a steady pace, where the pointer is or at a fixed point.</summary>
-public sealed class AutoClicker(ToolServices services) : Tool(Describe(), services)
+/// <remarks>Its name, actions and settings are in deck.json; the glyph stays the one it had when it was built in.</remarks>
+public sealed class AutoClicker(AppDescriptor descriptor, ToolServices services) : Tool(descriptor with { Icon = "\uE962" }, services)
 {
     private const string FixedPoint = "At a fixed point";
     private ClickPlan? plan;
     private ClickRun? run;
     private bool isCountingDown;
-
-    private static AppDescriptor Describe() => new("auto-clicker", "Auto clicker", AppKind.BuiltIn, "\uE962",
-        [new("start", "Start clicking"), new("stop", "Stop clicking")],
-        [
-            new("every", "Time between clicks (ms)", SettingType.Number, SettingDefinition.Json(100), 10, 86_400_000),
-            new("button", "Button", SettingType.Choice, SettingDefinition.Json("Left"), Choices: ["Left", "Right", "Middle"]),
-            new("clicks", "Click", SettingType.Choice, SettingDefinition.Json("Once"), Choices: ["Once", "Twice"]),
-            new("count", "Stop after this many (0 for never)", SettingType.Number, SettingDefinition.Json(0), 0, 1_000_000),
-            new("place", "Where", SettingType.Choice, SettingDefinition.Json("At the pointer"), Choices: ["At the pointer", "At a fixed point"], Local: true),
-            new("point", "Fixed point (x, y)", SettingType.Text, SettingDefinition.Json(""), Local: true),
-            new("delay", "Countdown before starting (seconds)", SettingType.Number, SettingDefinition.Json(3), 1, 60),
-            new("mark", "Show a mark on screen while running", SettingType.Toggle, SettingDefinition.Json(true)),
-        ]);
 
     public override IReadOnlyList<string> MainSettings { get; } = ["every", "button", "clicks", "count", "place"];
     public override string StartText => $"Start ({Delay.TotalSeconds:0.#} s)";

@@ -1,0 +1,32 @@
+{
+  "manifestVersion": 1,
+  "id": "mouse-mover",
+  "name": "Mouse mover",
+  "version": "1.0.0",
+  "author": "iamJohnnySam",
+  "type": "module",
+  "entry": "MouseMover.dll",
+  "actions": [{"id": "start", "label": "Start moving"}, {"id": "stop", "label": "Stop moving"}],
+  "settings": [
+    {"key": "waiting", "label": "Wait", "type": "choice", "default": "The same each time", "choices": ["The same each time", "Random"]},
+    {"key": "wait", "label": "Move after no use for (seconds)", "type": "number", "default": 60, "min": 1, "max": 86400},
+    {"key": "longest", "label": "Longest random wait (seconds)", "type": "number", "default": 120, "min": 1, "max": 86400},
+    {"key": "movement", "label": "Movement", "type": "choice", "default": "Side to side", "choices": ["Side to side", "Up and down", "Square", "Circle", "Random", "Without visible movement"]},
+    {"key": "distance", "label": "Distance (pixels)", "type": "number", "default": 10, "min": 1, "max": 500},
+    {"key": "speed", "label": "Speed", "type": "choice", "default": "Normal", "choices": ["Slow", "Normal", "Fast"]},
+    {"key": "after", "label": "After each move", "type": "choice", "default": "Nothing", "choices": ["Nothing", "Click", "Scroll"]},
+    {"key": "monday", "label": "Run on Monday", "type": "toggle", "default": true},
+    {"key": "tuesday", "label": "Run on Tuesday", "type": "toggle", "default": true},
+    {"key": "wednesday", "label": "Run on Wednesday", "type": "toggle", "default": true},
+    {"key": "thursday", "label": "Run on Thursday", "type": "toggle", "default": true},
+    {"key": "friday", "label": "Run on Friday", "type": "toggle", "default": true},
+    {"key": "saturday", "label": "Run on Saturday", "type": "toggle", "default": true},
+    {"key": "sunday", "label": "Run on Sunday", "type": "toggle", "default": true},
+    {"key": "from", "label": "Run from", "type": "choice", "default": "00:00", "choices": ["00:00", "00:30", "01:00", "01:30", "02:00", "02:30", "03:00", "03:30", "04:00", "04:30", "05:00", "05:30", "06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "21:30", "22:00", "22:30", "23:00", "23:30"]},
+    {"key": "until", "label": "Run until (the same time means all day)", "type": "choice", "default": "00:00", "choices": ["00:00", "00:30", "01:00", "01:30", "02:00", "02:30", "03:00", "03:30", "04:00", "04:30", "05:00", "05:30", "06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "21:30", "22:00", "22:30", "23:00", "23:30"]},
+    {"key": "battery", "label": "Pause while on battery", "type": "toggle", "default": true},
+    {"key": "startWithDeck", "label": "Start when Deck starts", "type": "toggle", "default": false, "local": true},
+    {"key": "startAfterUnlock", "label": "Start again when Windows is unlocked", "type": "toggle", "default": false, "local": true},
+    {"key": "mark", "label": "Show a mark on screen while running", "type": "toggle", "default": true}
+  ]
+}

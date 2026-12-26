@@ -17,17 +17,6 @@ public sealed class FakeApp(string id, Func<object>? panel = null, AppKind kind 
     public void Invoke(string actionId) => Invoked.Add(actionId);
 }
 
-public sealed class FakeWindows : IWindowService
-{
-    public List<string> Opened { get; } = [];
-    public void OpenSettings() => Opened.Add("settings");
-    public void OpenAppSettings(string appId) => Opened.Add($"app:{appId}");
-    public void OpenPinSettings(string pinId) => Opened.Add($"pin:{pinId}");
-    public void AddApp(string path) => Opened.Add($"add:{path}");
-    public void ApproveApp(string appId) => Opened.Add($"approve:{appId}");
-    public void RemoveApp(string appId) => Opened.Add($"remove:{appId}");
-}
-
 public sealed class ToolbarViewModelTests : IDisposable
 {
     private readonly TempFolder folder = new();

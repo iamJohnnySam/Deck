@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests of the modules in modules/, which come with Deck. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1707;xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <Using Include="Xunit" />
+    <Using Include="System.IO" />
+    <Compile Include="../Deck.Core.Tests/TestSupport.cs" Link="TestSupport.cs" />
+    <Compile Include="../Deck.App.Tests/Fakes.cs" Link="Fakes.cs" />
+    <None Include="../../modules/auto-clicker/deck.json" Link="modules/auto-clicker/deck.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../modules/mouse-mover/deck.json" Link="modules/mouse-mover/deck.json" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../../src/Deck.App/Deck.App.csproj" />
+    <ProjectReference Include="../../modules/auto-clicker/AutoClicker.csproj" />
+    <ProjectReference Include="../../modules/mouse-mover/MouseMover.csproj" />
+  </ItemGroup>
+</Project>

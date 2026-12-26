@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Module.props" />
+  <PropertyGroup>
+    <AssemblyName>AutoClicker</AssemblyName>
+    <RootNamespace>Deck.Modules.AutoClicker</RootNamespace>
+  </PropertyGroup>
+</Project>

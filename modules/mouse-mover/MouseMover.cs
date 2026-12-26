@@ -1,36 +1,15 @@
 using System.Globalization;
+using Deck.App.Tools;
 using Deck.Core.Apps;
 using Deck.Core.Edge;
 using Deck.Core.Tools;
 
-namespace Deck.App.Tools;
+namespace Deck.Modules.MouseMover;
 
 /// <summary>Moves the pointer a little and back while nobody uses the PC.</summary>
-public sealed class MouseMover(ToolServices services) : Tool(Describe(), services)
+/// <remarks>Its name, actions and settings are in deck.json; the glyph stays the one it had when it was built in.</remarks>
+public sealed class MouseMover(AppDescriptor descriptor, ToolServices services) : Tool(descriptor with { Icon = "\uE7C2" }, services)
 {
-    private static readonly string[] Times = [.. Enumerable.Range(0, 48).Select(i => $"{i / 2:00}:{i % 2 * 30:00}")];
-
-    private static AppDescriptor Describe() => new("mouse-mover", "Mouse mover", AppKind.BuiltIn, "\uE7C2",
-        [new("start", "Start moving"), new("stop", "Stop moving")],
-        [
-            new("waiting", "Wait", SettingType.Choice, SettingDefinition.Json("The same each time"), Choices: ["The same each time", "Random"]),
-            new("wait", "Move after no use for (seconds)", SettingType.Number, SettingDefinition.Json(60), 1, 86_400),
-            new("longest", "Longest random wait (seconds)", SettingType.Number, SettingDefinition.Json(120), 1, 86_400),
-            new("movement", "Movement", SettingType.Choice, SettingDefinition.Json("Side to side"),
-                Choices: ["Side to side", "Up and down", "Square", "Circle", "Random", "Without visible movement"]),
-            new("distance", "Distance (pixels)", SettingType.Number, SettingDefinition.Json(10), 1, 500),
-            new("speed", "Speed", SettingType.Choice, SettingDefinition.Json("Normal"), Choices: ["Slow", "Normal", "Fast"]),
-            new("after", "After each move", SettingType.Choice, SettingDefinition.Json("Nothing"), Choices: ["Nothing", "Click", "Scroll"]),
-            .. Enum.GetValues<DayOfWeek>().OrderBy(d => ((int)d + 6) % 7)
-                .Select(d => new SettingDefinition(d.ToString().ToLowerInvariant(), $"Run on {d}", SettingType.Toggle, SettingDefinition.Json(true))),
-            new("from", "Run from", SettingType.Choice, SettingDefinition.Json("00:00"), Choices: Times),
-            new("until", "Run until (the same time means all day)", SettingType.Choice, SettingDefinition.Json("00:00"), Choices: Times),
-            new("battery", "Pause while on battery", SettingType.Toggle, SettingDefinition.Json(true)),
-            new("startWithDeck", "Start when Deck starts", SettingType.Toggle, SettingDefinition.Json(false), Local: true),
-            new("startAfterUnlock", "Start again when Windows is unlocked", SettingType.Toggle, SettingDefinition.Json(false), Local: true),
-            new("mark", "Show a mark on screen while running", SettingType.Toggle, SettingDefinition.Json(true)),
-        ]);
-
     private readonly Random random = new();
     private double share;
     private TimeSpan sentAt;

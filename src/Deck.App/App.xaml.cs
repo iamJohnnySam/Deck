@@ -145,7 +145,6 @@ public sealed partial class App : Application
         var pointer = new PointerService();
         var stopSwitch = new StopSwitch(hotkeys, machine);
         var toolServices = new ToolServices(new Tools.Mouse(pointer), monitors, stopSwitch, clock, appSettings.For, () => new PrecisionTicker());
-        Tool[] tools = [new AutoClicker(toolServices), new MouseMover(toolServices)];
         TrayIcon? tray = null;
         WindowService? windows = null;
         var launcher = new ItemLauncher();
@@ -171,7 +170,7 @@ public sealed partial class App : Application
             (title, text) => tray!.Tell(title, text),
             (title, text) => tray!.Notify(title, text)));
         sync.Finished += notes.AfterSync;
-        IDeckApp[] builtIn = [notes, .. tools];
+        IDeckApp[] builtIn = [notes];
         var catalog = new AppCatalog(args.Contains("--sample-app") ? [.. builtIn, new SampleApp()] : builtIn, machine);
         ShortcutManager? shortcuts = null;
         AppManager? manager = null;

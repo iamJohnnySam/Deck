@@ -3,8 +3,13 @@
     <Project Path="src/Deck.App/Deck.App.csproj" />
     <Project Path="src/Deck.Core/Deck.Core.csproj" />
   </Folder>
+  <Folder Name="/modules/">
+    <Project Path="modules/auto-clicker/AutoClicker.csproj" />
+    <Project Path="modules/mouse-mover/MouseMover.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Deck.App.Tests/Deck.App.Tests.csproj" />
     <Project Path="tests/Deck.Core.Tests/Deck.Core.Tests.csproj" />
+    <Project Path="tests/Deck.Modules.Tests/Deck.Modules.Tests.csproj" />
   </Folder>
 </Solution>

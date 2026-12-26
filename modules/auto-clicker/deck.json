@@ -1,0 +1,20 @@
+{
+  "manifestVersion": 1,
+  "id": "auto-clicker",
+  "name": "Auto clicker",
+  "version": "1.0.0",
+  "author": "iamJohnnySam",
+  "type": "module",
+  "entry": "AutoClicker.dll",
+  "actions": [{"id": "start", "label": "Start clicking"}, {"id": "stop", "label": "Stop clicking"}],
+  "settings": [
+    {"key": "every", "label": "Time between clicks (ms)", "type": "number", "default": 100, "min": 10, "max": 86400000},
+    {"key": "button", "label": "Button", "type": "choice", "default": "Left", "choices": ["Left", "Right", "Middle"]},
+    {"key": "clicks", "label": "Click", "type": "choice", "default": "Once", "choices": ["Once", "Twice"]},
+    {"key": "count", "label": "Stop after this many (0 for never)", "type": "number", "default": 0, "min": 0, "max": 1000000},
+    {"key": "place", "label": "Where", "type": "choice", "default": "At the pointer", "choices": ["At the pointer", "At a fixed point"], "local": true},
+    {"key": "point", "label": "Fixed point (x, y)", "type": "text", "default": "", "local": true},
+    {"key": "delay", "label": "Countdown before starting (seconds)", "type": "number", "default": 3, "min": 1, "max": 60},
+    {"key": "mark", "label": "Show a mark on screen while running", "type": "toggle", "default": true}
+  ]
+}
