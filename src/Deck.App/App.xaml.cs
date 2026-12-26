@@ -223,9 +223,10 @@ public sealed partial class App : Application
         var library = new AppLibrary(Path.Combine(paths.Root, "apps"));
         var programs = new WindowServices(paths.Data, paths.AppsLive, secretPrefix, () => (theme.IsDark ? "dark" : "light", theme.Accent));
         manager = new AppManager(library, catalog, appSettings, folderSync, paths, Create);
+        var bundled = BundledModules.Add(Path.Combine(AppContext.BaseDirectory, "modules"), manager, machine);
         manager.LoadInstalled();
-        if (manager.LoadProblems.Count > 0)
-            tray.Notify(manager.LoadProblems.Count == 1 ? "An app could not be loaded" : "Some apps could not be loaded", string.Join(Environment.NewLine, manager.LoadProblems));
+        if (bundled.Concat(manager.LoadProblems).ToList() is { Count: > 0 } problems)
+            tray.Notify(problems.Count == 1 ? "An app could not be loaded" : "Some apps could not be loaded", string.Join(Environment.NewLine, problems));
         var known = catalog.All;
         catalog.Changed += () =>
         {

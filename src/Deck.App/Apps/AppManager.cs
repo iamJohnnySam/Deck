@@ -68,6 +68,27 @@ public sealed class AppManager(AppLibrary library, AppCatalog catalog, AppSettin
         }
     }
 
+    /// <summary>
+    /// Installs a module that comes with Deck. Deck agrees to what it asks for on the user's behalf, and leaves whether it is on,
+    /// hidden and where it is on the toolbar as the user had them, so a tool that was built into Deck keeps its place.
+    /// </summary>
+    public string? InstallBundled(AppPackage package)
+    {
+        try
+        {
+            library.Install(package);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return InUse(package.Manifest.Name, e);
+        }
+
+        catalog.Update(package.Manifest.Id, s => s with { Approved = [.. package.Manifest.Describe(package.Folder).Asks] });
+        return null;
+    }
+
+    public InstalledApp? Find(string id) => library.All.FirstOrDefault(a => a.Manifest.Id == id);
+
     /// <summary>Saved data stays unless the user chose to delete it, which also deletes it from the save folder and other PCs.</summary>
     public string? Remove(string id, bool deleteData)
     {

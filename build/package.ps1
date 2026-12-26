@@ -17,6 +17,11 @@ try {
     Invoke-Checked dotnet tool restore
     Invoke-Checked dotnet publish src/Deck.App -c Release -r win-x64 --self-contained -o $publish "-p:Version=$Version" -p:DebugType=none -p:SatelliteResourceLanguages=en
 
+    # The modules that run inside Deck come with it. Deck adds them for the user at start.
+    foreach ($module in Get-ChildItem "$root/modules" -Directory | Where-Object { (Test-Path "$($_.FullName)/deck.json") -and (Get-ChildItem $_.FullName -Filter *.csproj) }) {
+        Invoke-Checked dotnet publish $module.FullName -c Release -o "$publish/modules/$($module.Name)" "-p:Version=$Version" -p:DebugType=none -p:SatelliteResourceLanguages=en
+    }
+
     # .NET travels with Deck, so its licences do too.
     New-Item -ItemType Directory "$publish/licences" | Out-Null
     $dotnet = Split-Path (Get-Command dotnet).Source
