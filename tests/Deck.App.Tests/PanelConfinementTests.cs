@@ -1,11 +1,9 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
-using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Windows;
-using System.Windows.Threading;
 using Deck.App.Apps;
 using Deck.App.Platform;
 using Deck.App.Themes;
@@ -18,6 +16,7 @@ using Deck.Core.Tests;
 namespace Deck.App.Tests;
 
 /// <summary>Runs a page that tries to send data out in a real browser. It needs WebView2, which Windows 11 has.</summary>
+[Collection(TestApplication.Collection)]
 public sealed class PanelConfinementTests : IDisposable
 {
     private readonly TempFolder folder = new();
@@ -130,51 +129,28 @@ public sealed class PanelConfinementTests : IDisposable
 
     private JsonNode RunPage(InstalledApp installed)
     {
-        ExceptionDispatchInfo? problem = null;
         var file = folder["data/apps/hostile/data.json"];
-        var thread = new Thread(() =>
+        TestApplication.Run(application =>
         {
-            try
+            var data = new JsonFileStore(folder["data"], TimeProvider.System);
+            using var theme = new ThemeService(application, new LiveSettings<AppearanceSettings>(data, "appearance.json"));
+            var services = new PanelServices(new PanelBrowser(folder["webview"]), data, theme, new NoLauncher(), (_, _) => { }, TimeProvider.System, new Log(folder["logs"]));
+            var app = new PanelApp(installed, services);
+            var window = new Window
             {
-                var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                var data = new JsonFileStore(folder["data"], TimeProvider.System);
-                using var theme = new ThemeService(application, new LiveSettings<AppearanceSettings>(data, "appearance.json"));
-                var services = new PanelServices(new PanelBrowser(folder["webview"]), data, theme, new NoLauncher(), (_, _) => { }, TimeProvider.System, new Log(folder["logs"]));
-                var app = new PanelApp(installed, services);
-                var window = new Window
-                {
-                    Left = -6000, Top = -6000, Width = 340, Height = 400, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None,
-                    Content = app.CreatePanel(new AppSettings(app.Descriptor, data, data)),
-                };
-                window.Show();
-                whileOpening = Words();
-                var deadline = DateTime.UtcNow.AddSeconds(30);
-                var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-                timer.Tick += (_, _) =>
-                {
-                    if (DateTime.UtcNow < deadline && !(File.Exists(file) && File.ReadAllText(file).Contains("finished")))
-                        return;
-                    timer.Stop();
-                    onceOpen = Words();
-                    (window.Content as IDisposable)?.Dispose();
-                    window.Close();
-                    application.Shutdown();
-                };
-                timer.Start();
-                application.Run();
+                Left = -6000, Top = -6000, Width = 340, Height = 400, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None,
+                Content = app.CreatePanel(new AppSettings(app.Descriptor, data, data)),
+            };
+            window.Show();
+            whileOpening = Words();
+            TestApplication.WaitUntil(() => File.Exists(file) && File.ReadAllText(file).Contains("finished"), 30);
+            onceOpen = Words();
+            (window.Content as IDisposable)?.Dispose();
+            window.Close();
 
-                string? Words() => ((System.Windows.Controls.Panel)window.Content).Children.OfType<System.Windows.Controls.Border>()
-                    .Select(b => b.Child).OfType<System.Windows.Controls.TextBlock>().SingleOrDefault()?.Text;
-            }
-            catch (Exception e)
-            {
-                problem = ExceptionDispatchInfo.Capture(e);
-            }
+            string? Words() => ((System.Windows.Controls.Panel)window.Content).Children.OfType<System.Windows.Controls.Border>()
+                .Select(b => b.Child).OfType<System.Windows.Controls.TextBlock>().SingleOrDefault()?.Text;
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        problem?.Throw();
         Assert.True(File.Exists(file), folder.Has("logs/deck.log") ? folder.Read("logs/deck.log") : "The page never ran.");
         return JsonNode.Parse(File.ReadAllText(file))!;
     }
