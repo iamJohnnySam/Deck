@@ -32,6 +32,8 @@ Deck works on 64-bit Windows 11, and Windows 10 from version 1809. It starts wit
 - **Apps you can add.** Make one yourself, or ask any AI to make one with [this guide](docs/BUILD_AN_APP.md). You see what an app asks for before it is added.
 - **Glass islands.** The bar floats in small groups of icons over a blurred copy of your desktop picture, and each panel grows out of the icon you click. Choose springy or calm movement and its speed, or turn it off.
 - **Any side of the screen.** Right by default, or left, top or bottom.
+- **The pill.** A small capsule at the top of your main screen that shows what is going on: a reminder that is due, a timer, a tool that is running, the song that is playing, the volume as you change it. Rest the mouse on it and it opens with buttons.
+- **Timer.** Pick a length, and it counts down in the pill and makes a sound at the end.
 - **Twelve themes**, from colour gradients to matte patterns, each in light or dark, with your own accent colour on top. One takes its colours from your desktop picture.
 - **Settings for each item.** Right-click it and choose Settings.
 - **Follows you between PCs.** Choose a synced folder, such as Google Drive or OneDrive, and your look, notes and app settings go with you.

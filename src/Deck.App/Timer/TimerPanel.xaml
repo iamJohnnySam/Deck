@@ -25,6 +25,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Button Margin="0,0,6,6" MinWidth="52" Content="{Binding}" ContentStringFormat="{}{0:0.##} min"
+                                AutomationProperties.Name="{Binding StringFormat={}{0:0.##} minutes}"
                                 Command="{Binding DataContext.StartForCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

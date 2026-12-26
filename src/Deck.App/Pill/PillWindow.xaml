@@ -102,7 +102,7 @@
         </DataTemplate>
     </Window.Resources>
     <Grid x:Name="Root" ClipToBounds="True">
-        <themes:GlassSurface x:Name="Glass" Radius="20" Theme="{DynamicResource StripTheme}" />
+        <themes:GlassSurface x:Name="Glass" Radius="20" HasPattern="False" Theme="{DynamicResource StripTheme}" />
         <Grid x:Name="Body">
             <StackPanel x:Name="SmallBody" Orientation="Horizontal" Height="34" HorizontalAlignment="Center">
                 <StackPanel x:Name="FrontBody" Orientation="Horizontal" Margin="13,0,14,0">
