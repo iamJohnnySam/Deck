@@ -269,7 +269,7 @@
                                                 Visibility="{Binding IsAdded, Converter={StaticResource ShowWhen}}" />
                                         <StackPanel>
                                             <CheckBox Content="On" IsChecked="{Binding IsOn}" />
-                                            <CheckBox Content="Show on toolbar" IsChecked="{Binding IsShown}" />
+                                            <CheckBox Content="Show on toolbar" IsChecked="{Binding IsShown}" IsEnabled="{Binding IsOn}" />
                                         </StackPanel>
                                     </DockPanel>
                                 </HeaderedContentControl>
