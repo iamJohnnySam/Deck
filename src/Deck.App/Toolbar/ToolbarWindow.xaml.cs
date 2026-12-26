@@ -48,7 +48,7 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
     private Side side;
     private Point pressedAt;
     private Box panelPlace;
-    private TimeSpan lastClick = TimeSpan.MinValue;
+    private TimeSpan? lastClick;
     private bool isPanelShown;
     private bool isPanelQueued;
     private bool isHiding;
