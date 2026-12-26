@@ -207,7 +207,7 @@ public sealed partial class App : Application
         shortcuts = new ShortcutManager(hotkeys, machine, catalog, Toggle, OpenApp);
         tray = new TrayIcon(Open, windows.OpenSettings, paused => controller.TriggerPaused = paused, stopSwitch.StopAll, Leave);
         disposables.Push(tray);
-        var running = new RunningTools(tools, catalog);
+        var running = new RunningTools(catalog);
         var mark = new RunningMark();
         running.Changed += ShowRunning;
         monitors.Changed += ShowRunning;

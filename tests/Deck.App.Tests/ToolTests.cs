@@ -596,7 +596,22 @@ public sealed class ToolTests : IDisposable
     private RunningTools Watch(out AppCatalog catalog)
     {
         catalog = new([clicker, mover], machine);
-        return new([clicker, mover], catalog);
+        return new(catalog);
+    }
+
+    [Fact]
+    public void A_tool_put_in_the_catalog_later_is_followed()
+    {
+        var catalog = new AppCatalog([], machine);
+        var tools = new RunningTools(catalog);
+        var changes = 0;
+        tools.Changed += () => changes++;
+        catalog.Put(clicker);
+        clicker.Start();
+        Assert.Equal("Auto clicker is running", tools.Summary);
+        Assert.Equal(1, changes);
+        catalog.SetEnabled("auto-clicker", false);
+        Assert.False(clicker.IsRunning);
     }
 
     [Fact]

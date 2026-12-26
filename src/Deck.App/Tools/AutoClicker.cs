@@ -30,6 +30,8 @@ public sealed class AutoClicker(ToolServices services) : Tool(Describe(), servic
     public override string StartText => $"Start ({Delay.TotalSeconds:0.#} s)";
     public override bool ReadsSettingsWhileRunning => false;
 
+    public override ToolAction? SecondAction => new("Choose the fixed point", PickPoint);
+
     /// <summary>Uses the place the pointer is at when the countdown ends.</summary>
     public void PickPoint()
     {

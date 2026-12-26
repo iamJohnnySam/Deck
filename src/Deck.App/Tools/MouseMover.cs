@@ -45,7 +45,7 @@ public sealed class MouseMover(ToolServices services) : Tool(Describe(), service
     public override IReadOnlyList<string> MainSettings { get; } = ["wait", "movement", "distance"];
     public override string StartText => "Start";
     public override bool ReadsSettingsWhileRunning => true;
-    public bool StartsWithDeck => Settings.Get<bool>("startWithDeck");
+    public override bool StartsWithDeck => Settings.Get<bool>("startWithDeck");
 
     public override void Locked()
     {
