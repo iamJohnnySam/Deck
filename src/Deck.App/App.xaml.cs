@@ -92,6 +92,7 @@ public sealed partial class App : Application
 
         // What Deck opens starts in Deck's working folder. That must not be the program folder, or it could not be replaced or removed.
         var args = StartArguments.WithFullPaths(e.Args, Environment.CurrentDirectory);
+        var toAdd = AddRequests.Value(args) is { } value ? AddRequests.Resolve(value, Environment.CurrentDirectory) : null;
         Environment.CurrentDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
         // A separate data folder keeps a test copy apart from the real one, and out of Windows startup.
@@ -101,6 +102,8 @@ public sealed partial class App : Application
 
         var instance = new SingleInstance(paths.Root);
         disposables.Push(instance);
+        if (toAdd is not null)
+            AddRequests.Write(paths.Root, toAdd);
         if (!instance.IsFirst)
         {
             instance.SignalFirst();
@@ -301,7 +304,43 @@ public sealed partial class App : Application
             _ => new PanelApp(added, panels),
         };
 
-        instance.OnSignal(() => Dispatcher.BeginInvoke(Open));
+        instance.OnSignal(() => Dispatcher.BeginInvoke(() =>
+        {
+            if (!TakeAddRequests())
+                Open();
+        }));
+        TakeAddRequests();
+
+        // Each request opens the add review; nothing is added without the person agreeing there.
+        bool TakeAddRequests()
+        {
+            var requests = AddRequests.Take(paths.Root);
+            foreach (var request in requests)
+            {
+                if (File.Exists(request) || Directory.Exists(request))
+                    windows.AddApp(request);
+                else
+                    _ = AddByIdAsync(request);
+            }
+
+            return requests.Count > 0;
+        }
+
+        async Task AddByIdAsync(string id)
+        {
+            var build = AppDescriptor.IsValidId(id) ? await appUpdates.FindAsync(id) : null;
+            if (build is null)
+            {
+                tray.Notify("No app to add", $"No builds list has an app called {id}.");
+                return;
+            }
+
+            var (path, problem) = await appUpdates.DownloadAsync(build);
+            if (path is null)
+                tray.Notify($"{build.Name} was not added", problem!);
+            else
+                windows.AddApp(path);
+        }
 
         if (shortcuts.RegisterAll() is { Count: > 0 } unavailable)
             tray.Notify("Deck shortcut unavailable", $"{string.Join(", ", unavailable)} is used by another program. Choose another in Settings.");
