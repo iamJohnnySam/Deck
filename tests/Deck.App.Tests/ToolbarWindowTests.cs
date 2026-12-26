@@ -33,4 +33,24 @@ public sealed class ToolbarWindowTests
         toolbar.Hide();
         Assert.True(TestApplication.WaitUntil(() => !window.IsVisible));
     });
+
+    [Fact]
+    public void A_click_lets_the_bar_take_the_keyboard() => TestApplication.Run(application =>
+    {
+        using var folder = new TempFolder();
+        var store = new JsonFileStore(folder.Path, new ManualClock());
+        var machine = new LiveSettings<MachineSettings>(store, "machine.json");
+        var appearance = new LiveSettings<AppearanceSettings>(store, "appearance.json");
+        using var theme = new ThemeService(application, appearance);
+        var window = new ToolbarWindow(new(new AppCatalog([new FakeApp("clock")], machine), new(store, store), machine, new ItemLauncher(), new FakeWindows()), appearance);
+        ((IToolbarSurface)window).Show(Away, Side.Right, takeFocus: false);
+        var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        Assert.NotEqual(0, NativeMethods.GetWindowLong(handle, NativeMethods.GwlExStyle) & NativeMethods.WsExNoActivate);
+
+        // Windows asks whether a left click may activate the bar. Only a yes now lets what is typed next reach the panel.
+        var answer = NativeMethods.SendMessage(handle, NativeMethods.WmMouseActivate, handle, 0x0201_0001);
+        Assert.Equal(NativeMethods.MaActivate, answer);
+        Assert.Equal(0, NativeMethods.GetWindowLong(handle, NativeMethods.GwlExStyle) & NativeMethods.WsExNoActivate);
+        window.Close();
+    });
 }

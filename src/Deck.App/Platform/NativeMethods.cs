@@ -18,6 +18,8 @@ internal static class NativeMethods
     public const uint SwpNoZOrder = 0x0004;
     public const uint SwpNoActivate = 0x0010;
     public const int WmHotkey = 0x0312;
+    public const int WmMouseActivate = 0x0021;
+    public const nint MaActivate = 1;
     public const uint ModNoRepeat = 0x4000;
     public static readonly nint HwndTopmost = -1;
     public static readonly nint HwndMessage = -3;
@@ -86,7 +88,10 @@ internal static class NativeMethods
     [DllImport("user32.dll")] public static extern bool IsZoomed(nint window);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(nint window, StringBuilder name, int size);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(nint window, out uint processId);
+    [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint attach, uint attachTo, bool on);
+    [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] public static extern nint GetWindowLong(nint window, int index);
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")] public static extern nint SendMessage(nint window, int message, nint wParam, nint lParam);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static extern nint SetWindowLong(nint window, int index, nint value);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterHotKey(nint window, int id, uint modifiers, uint key);

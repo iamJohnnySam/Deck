@@ -81,6 +81,7 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
         handle = new WindowInteropHelper(this).EnsureHandle();
         SetStyle(NativeMethods.WsExToolWindow, true);
         SetStyle(NativeMethods.WsExNoActivate, true);
+        HwndSource.FromHwnd(handle).AddHook(OnMessage);
         PreviewMouseDown += (_, _) => TakeFocus();
         AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, _) => lastClick = Mover.Now), handledEventsToo: true);
     }
@@ -427,13 +428,38 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
             Dispatcher.BeginInvoke(NewPinBox.Focus, System.Windows.Threading.DispatcherPriority.Input);
     }
 
+    /// <summary>
+    /// The bar does not take the keyboard while it only shows, so typing elsewhere goes on. A click on it must, or a text box in a panel
+    /// shows a caret while what is typed goes to the program behind. Windows asks before a click activates a window, and that is the one
+    /// moment it lets the bar come forward, so the bar says yes there.
+    /// </summary>
+    private nint OnMessage(nint window, int message, nint wParam, nint lParam, ref bool handled)
+    {
+        if (message != NativeMethods.WmMouseActivate || IsActive)
+            return 0;
+        SetStyle(NativeMethods.WsExNoActivate, false);
+        handled = true;
+        return NativeMethods.MaActivate;
+    }
+
     private void TakeFocus()
     {
         if (IsActive)
             return;
         SetStyle(NativeMethods.WsExNoActivate, false);
         Activate();
+        if (NativeMethods.SetForegroundWindow(handle))
+            return;
+
+        // Windows can still refuse, as it does a window that wants the keyboard from a program that was not clicked. Sharing the
+        // keyboard with the program in front for a moment is the usual way to be let through.
+        var front = NativeMethods.GetWindowThreadProcessId(NativeMethods.GetForegroundWindow(), out _);
+        var own = NativeMethods.GetCurrentThreadId();
+        if (front == 0 || front == own || !NativeMethods.AttachThreadInput(own, front, true))
+            return;
         NativeMethods.SetForegroundWindow(handle);
+        Activate();
+        NativeMethods.AttachThreadInput(own, front, false);
     }
 
     private void SetStyle(int flag, bool on)
