@@ -344,6 +344,30 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Show_on_toolbar_cannot_be_changed_while_the_app_is_off_and_keeps_its_choice() => TestApplication.Run(application =>
+    {
+        using var theme = new Deck.App.Themes.ThemeService(application, appearance);
+        var model = Main_();
+        var window = new SettingsWindow(model) { WindowStartupLocation = System.Windows.WindowStartupLocation.Manual, Left = -9000, Top = -9000, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        var pages = (System.Windows.Controls.ListBox)window.FindName("Navigation");
+        pages.SelectedItem = pages.Items.Cast<System.Windows.Controls.ListBoxItem>().Single(i => Equals(i.Content, "Apps"));
+        window.UpdateLayout();
+        var row = model.Apps.First(a => a.Id == "clock");
+        var show = Boxes(window).First(b => Equals(b.Content, "Show on toolbar") && b.DataContext == row);
+        Assert.True(show.IsEnabled);
+        row.IsOn = false;
+        Assert.Equal((false, true), (show.IsEnabled, show.IsChecked));
+        row.IsOn = true;
+        Assert.Equal((true, true), (show.IsEnabled, show.IsChecked));
+        window.Close();
+
+        static IEnumerable<System.Windows.Controls.CheckBox> Boxes(System.Windows.DependencyObject from) =>
+            Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(from)).Select(i => System.Windows.Media.VisualTreeHelper.GetChild(from, i))
+                .SelectMany(c => c is System.Windows.Controls.CheckBox box ? [box] : Boxes(c));
+    });
+
+    [Fact]
     public void Each_setting_type_gets_its_editor_and_starts_with_its_value()
     {
         Assert.Equal([(SettingType.Number, "Size", "5"), (SettingType.Secret, "Token", "")],
