@@ -115,6 +115,9 @@ public sealed class ThemeService : IDisposable
         resources["StripIconSize"] = icon;
         resources["StripGlyphSize"] = Math.Round(icon * 0.83);
         resources["StripButtonSize"] = icon + 16;
+        resources["StripReadingSize"] = Math.Round(icon * 0.56);
+        resources["StripSignSize"] = Math.Round(icon * 0.43);
+        resources["StripReadingWidth"] = icon + 12;
 
         Applied?.Invoke();
 

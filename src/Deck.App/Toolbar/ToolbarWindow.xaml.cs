@@ -64,7 +64,7 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
         if (wallpaper is not null)
             wallpaper.Changed += Place;
 
-        islands = [.. new[] { OwnIsland, AppsIsland, PinsIsland }.Select(view =>
+        islands = [.. new[] { OwnIsland, LiveIsland, AppsIsland, PinsIsland }.Select(view =>
         {
             var place = new TranslateTransform();
             view.RenderTransform = place;
@@ -263,8 +263,8 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
         var (area, scale) = (monitor.WorkArea, monitor.Scale);
         var (width, height) = (area.Width / scale, area.Height / scale);
         PanelBox.MaxHeight = Math.Max(120, side.IsLevel() ? Math.Min(620, height - StripWidth - PanelGap * 2) : Math.Min(760, height - PanelGap * 2));
-        AppsIsland.MaxHeight = side.IsLevel() ? double.PositiveInfinity : height * 0.6;
-        AppsIsland.MaxWidth = side.IsLevel() ? width * 0.6 : double.PositiveInfinity;
+        AppsIsland.MaxHeight = side.IsLevel() ? double.PositiveInfinity : height * 0.5;
+        AppsIsland.MaxWidth = side.IsLevel() ? width * 0.5 : double.PositiveInfinity;
 
         var depth = StripWidth + PanelGap + Spare + (side.IsLevel() ? PanelBox.MaxHeight : PanelWidth);
         var pixels = Math.Min((int)Math.Ceiling(depth * scale), side.IsLevel() ? area.Height : area.Width);
@@ -283,8 +283,8 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
     /// <summary>The icon the panel belongs to, or the middle of the bar.</summary>
     private Box PanelOrigin()
     {
-        var item = viewModel.Apps.FirstOrDefault(i => i.IsSelected);
-        if (item is not null && AppItems.ItemContainerGenerator.ContainerFromItem(item) is FrameworkElement { ActualWidth: > 0 } icon)
+        var item = viewModel.Live.Concat(viewModel.Apps).FirstOrDefault(i => i.IsSelected);
+        if (item is not null && (LiveItems.ItemContainerGenerator.ContainerFromItem(item) ?? AppItems.ItemContainerGenerator.ContainerFromItem(item)) is FrameworkElement { ActualWidth: > 0 } icon)
             return Resting(icon, (Thickness)Resources["EdgePad"]);
         return Resting(Bar, new(0)) is var bar && side.IsLevel()
             ? new(bar.X + bar.Width / 2 - 20, bar.Y, 40, bar.Height)

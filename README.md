@@ -34,6 +34,8 @@ Deck works on 64-bit Windows 11, and Windows 10 from version 1809. It starts wit
 - **Any side of the screen.** Right by default, or left, top or bottom.
 - **The pill.** A small capsule at the top of your main screen that shows what is going on: a reminder that is due, a timer, a tool that is running, the song that is playing, the volume as you change it. Rest the mouse on it and it opens with buttons.
 - **Timer.** Pick a length, and it counts down in the pill and makes a sound at the end.
+- **A glance at the bar.** The time and date with a calendar, the weather of a place you choose, and how busy the processor and memory are, each on the bar itself.
+- **Clipboard history.** The last texts you copied, once you turn it on. They stay in memory until Deck closes, and copies that a password manager marks as private are left out.
 - **Twelve themes**, from colour gradients to matte patterns, each in light or dark, with your own accent colour on top. One takes its colours from your desktop picture.
 - **Settings for each item.** Right-click it and choose Settings.
 - **Follows you between PCs.** Choose a synced folder, such as Google Drive or OneDrive, and your look, notes and app settings go with you.
@@ -60,7 +62,7 @@ A note's repository name and any issue you have not sent yet are part of the not
 
 ## Privacy
 
-Deck has no accounts, no advertising and no tracking. By itself it reaches the internet for two things: to look for a new version on GitHub, and to read the issues of repositories that you put in a note, which includes keeping you signed in there. Added apps say first which addresses they want.
+Deck has no accounts, no advertising and no tracking. By itself it reaches the internet for three things: to look for a new version on GitHub, to read the issues of repositories that you put in a note, which includes keeping you signed in there, and to get the weather from [Open-Meteo](https://open-meteo.com/) once you choose a place, which sends that place to about a kilometre. Added apps say first which addresses they want.
 
 ## Where your files are
 

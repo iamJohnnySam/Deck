@@ -62,3 +62,5 @@ Checks that need a real screen, mouse or sign-in. Run them against a Release bui
 | The pill shows music with its cover, and the volume as it changes | Not yet checked |
 | The pill keeps away during full screen, except for running tools | Not yet checked |
 | The timer sounds at the end | Not yet checked |
+| Clock, weather and system show on the bar, and their panels and the clipboard panel draw correctly | Passed 2026-12-26 on the left, with real forecasts |
+| Copying in another program adds to the clipboard history, and a password manager's copy does not | Not yet checked |

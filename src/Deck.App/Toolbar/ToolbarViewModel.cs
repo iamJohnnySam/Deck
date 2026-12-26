@@ -34,7 +34,25 @@ public sealed partial class StripItem(string id, string name, string? glyph, Pin
     [NotifyPropertyChangedFor(nameof(Tip))]
     public partial bool IsRunning { get; set; }
 
-    public string Tip => IsMissing ? $"{Name} (Not found)" : IsRunning ? $"{Name} (Running)" : Name;
+    /// <summary>What a live app shows in place of its icon.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReading))]
+    public partial string? Reading { get; set; }
+
+    [ObservableProperty]
+    public partial string? Sign { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Tip))]
+    public partial string? InWords { get; set; }
+
+    public bool HasReading => Reading is not null;
+
+    public string Tip => IsMissing ? $"{Name} (Not found)" : IsRunning ? $"{Name} (Running)" : InWords is null ? Name : $"{Name}: {InWords}";
+
+    /// <summary>Takes over what a live app says now. A picture that the user picked stays instead.</summary>
+    public void Read(ILiveApp app, bool hasOwnIcon) =>
+        (Reading, Sign, InWords) = (hasOwnIcon ? null : app.Reading, app.Sign, app.InWords);
 }
 
 /// <summary>What the toolbar shows and what its icons do.</summary>
@@ -67,9 +85,21 @@ public sealed partial class ToolbarViewModel : ObservableObject
             };
         }
 
+        foreach (var app in catalog.All.Where(a => a is ILiveApp))
+        {
+            ((ILiveApp)app).PropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName is nameof(ILiveApp.Reading) or nameof(ILiveApp.Sign) or nameof(ILiveApp.InWords)
+                    && Live.FirstOrDefault(i => i.Id == app.Descriptor.Id) is { } item)
+                    item.Read((ILiveApp)app, HasOwnIcon(app));
+            };
+        }
+
         Refresh();
     }
 
+    /// <summary>Apps that show a value, on an island of their own.</summary>
+    public ObservableCollection<StripItem> Live { get; } = [];
     public ObservableCollection<StripItem> Apps { get; } = [];
     public ObservableCollection<StripItem> Pins { get; } = [];
 
@@ -274,7 +304,7 @@ public sealed partial class ToolbarViewModel : ObservableObject
 
     private void MarkSelected()
     {
-        foreach (var item in Apps)
+        foreach (var item in Live.Concat(Apps))
             item.IsSelected = item.Id == selectedApp;
     }
 
@@ -282,17 +312,24 @@ public sealed partial class ToolbarViewModel : ObservableObject
     {
         var visible = catalog.Visible;
         DropOldPanels(visible);
-        Replace(Apps, visible.Select(a => new StripItem(
+        Replace(Live, visible.Where(a => a is ILiveApp).Select(ItemFor));
+        Replace(Apps, visible.Where(a => a is not ILiveApp).Select(ItemFor));
+        foreach (var app in visible.Where(a => a is ILiveApp))
+            Live.First(i => i.Id == app.Descriptor.Id).Read((ILiveApp)app, HasOwnIcon(app));
+        Replace(Pins, machine.Current.Pins.Select(p => new StripItem(
+            p.Id, p.Name, p.Icon ?? (p.Kind == PinKind.Link ? "\uE71B" : null), p, AppMenu.For(p))));
+        MarkSelected();
+
+        StripItem ItemFor(IDeckApp a) => new(
             a.Descriptor.Id,
             a.Descriptor.Name,
             catalog.StateOf(a.Descriptor.Id).Icon ?? (a.Descriptor.IconFile is null ? a.Descriptor.Icon : null),
             null,
             AppMenu.For(a.Descriptor),
-            catalog.StateOf(a.Descriptor.Id).Icon is null ? a.Descriptor.IconFile : null) { IsRunning = a is IRunningApp { IsRunning: true } }));
-        Replace(Pins, machine.Current.Pins.Select(p => new StripItem(
-            p.Id, p.Name, p.Icon ?? (p.Kind == PinKind.Link ? "\uE71B" : null), p, AppMenu.For(p))));
-        MarkSelected();
+            catalog.StateOf(a.Descriptor.Id).Icon is null ? a.Descriptor.IconFile : null) { IsRunning = a is IRunningApp { IsRunning: true } };
     }
+
+    private bool HasOwnIcon(IDeckApp app) => catalog.StateOf(app.Descriptor.Id).Icon is not null;
 
     /// <summary>Changes only what differs, so keyboard focus survives unrelated settings changes.</summary>
     private static void Replace(ObservableCollection<StripItem> items, IEnumerable<StripItem> wanted)

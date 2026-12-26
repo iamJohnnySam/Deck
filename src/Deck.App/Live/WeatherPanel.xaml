@@ -1,0 +1,72 @@
+<UserControl x:Class="Deck.App.Live.WeatherPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="ShowWhen" />
+        <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource Label}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <DockPanel Margin="0,0,0,8" Visibility="{Binding HasPlace, Converter={StaticResource ShowWhen}}">
+            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Change" AutomationProperties.Name="Change the place" Command="{Binding ChangeCommand}" />
+            <TextBlock Style="{StaticResource Label}" VerticalAlignment="Center" Text="{Binding PlaceName}" />
+        </DockPanel>
+        <TextBlock Style="{StaticResource Error}" Margin="0,0,0,8" Text="{Binding Error, TargetNullValue=''}" />
+        <StackPanel Margin="0,0,0,8" Visibility="{Binding IsChoosing, Converter={StaticResource ShowWhen}}">
+            <TextBlock Style="{StaticResource Label}" Text="Town or city" Margin="0,0,0,6" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="64" Content="Find" Style="{DynamicResource AccentButtonStyle}" Command="{Binding FindCommand}" />
+                <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Town or city">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding FindCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Found}" Focusable="False" Margin="0,8,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Margin="0,0,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" AutomationProperties.Name="{Binding Name}"
+                                Command="{Binding DataContext.ChooseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Margin="0,4,0,0" HorizontalAlignment="Left" Content="Remove the place" Command="{Binding RemovePlaceCommand}" Visibility="{Binding HasPlace, Converter={StaticResource ShowWhen}}" />
+            <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Deck sends what you search for, and then the rough position of the place you pick, to Open-Meteo. Without a place it sends nothing." />
+        </StackPanel>
+        <StackPanel Visibility="{Binding HasForecast, Converter={StaticResource ShowWhen}}">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Sign}" FontFamily="Segoe UI Emoji" FontSize="36" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{DynamicResource Ink}" />
+                <TextBlock Text="{Binding Reading}" FontSize="44" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource Label}" FontWeight="SemiBold" Text="{Binding Words}" />
+            <TextBlock Style="{StaticResource Hint}" Text="{Binding Detail}" />
+            <ItemsControl ItemsSource="{Binding Days}" Focusable="False" Margin="0,12,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,5">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="40" />
+                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="46" />
+                                <ColumnDefinition Width="46" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Cell}" TextAlignment="Left" Text="{Binding Name}" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource Cell}" TextAlignment="Center" FontFamily="Segoe UI Emoji" FontSize="17" Text="{Binding Symbol}"
+                                       ToolTip="{Binding Words}" AutomationProperties.Name="{Binding Words}" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Foreground="{DynamicResource Muted}" Text="{Binding Rain}" ToolTip="Chance of rain" />
+                            <TextBlock Grid.Column="3" Style="{StaticResource Cell}" FontWeight="SemiBold" Text="{Binding High}" ToolTip="Highest" />
+                            <TextBlock Grid.Column="4" Style="{StaticResource Cell}" Foreground="{DynamicResource Muted}" Text="{Binding Low}" ToolTip="Lowest" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"><Run Text="{Binding Updated, Mode=OneWay}" /><Run Text=". Weather data by Open-Meteo.com" /></TextBlock>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

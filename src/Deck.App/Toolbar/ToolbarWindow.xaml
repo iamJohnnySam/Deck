@@ -28,7 +28,17 @@
                     </Style>
                 </Button.Style>
                 <Grid>
-                    <TextBlock Text="{Binding Glyph}" />
+                    <TextBlock Text="{Binding Glyph}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasReading}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <!-- Stands in while an icon loads, and for a target that no longer exists. -->
                     <TextBlock Text="&#xE7C3;">
                         <TextBlock.Style>
@@ -61,6 +71,24 @@
                             </Style>
                         </toolbar:PinIcon.Style>
                     </toolbar:PinIcon>
+                    <!-- A live app's value takes the icon's place, and shrinks to fit a small button. -->
+                    <Viewbox StretchDirection="DownOnly" MaxWidth="{DynamicResource StripReadingWidth}" Visibility="{Binding HasReading, Converter={StaticResource ShowWhen}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Sign}" FontFamily="Segoe UI Variable Text, Segoe UI, Segoe UI Emoji" FontSize="{DynamicResource StripSignSize}" HorizontalAlignment="Center" Margin="0,0,0,-1">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Sign}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text="{Binding Reading}" FontFamily="Segoe UI Variable Text, Segoe UI" FontWeight="SemiBold" FontSize="{DynamicResource StripReadingSize}"
+                                       HorizontalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                        </StackPanel>
+                    </Viewbox>
                     <Ellipse Width="9" Height="9" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-6,0"
                              Fill="OrangeRed" Stroke="White" StrokeThickness="1.5"
                              Visibility="{Binding IsRunning, Converter={StaticResource ShowWhen}}" />
@@ -139,6 +167,19 @@
                     <ToggleButton Style="{StaticResource StripToggle}" ToolTip="Keep open" IsChecked="{Binding KeepOpen}" Content="&#xE718;" />
                     <Button Style="{StaticResource StripButton}" ToolTip="Settings" Command="{Binding OpenSettingsCommand}" Content="&#xE713;" />
                 </StackPanel>
+            </ContentControl>
+            <ContentControl x:Name="LiveIsland">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl" BasedOn="{StaticResource Island}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Live.Count}" Value="0">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+                <ItemsControl x:Name="LiveItems" Margin="{DynamicResource IslandPad}" ItemsSource="{Binding Live}" Focusable="False"
+                              ItemTemplate="{StaticResource StripItemTemplate}" ItemsPanel="{StaticResource AlongBar}" />
             </ContentControl>
             <ContentControl x:Name="AppsIsland">
                 <ContentControl.Style>

@@ -2,6 +2,7 @@ using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
 using Deck.App.Apps;
+using Deck.App.Live;
 using Deck.App.Notes;
 using Deck.App.Pill;
 using Deck.App.Platform;
@@ -174,7 +175,13 @@ public sealed partial class App : Application
             (title, text) => tray!.Notify(title, text)));
         sync.Finished += notes.AfterSync;
         var timerApp = new TimerApp(clock, appSettings.For, Chime.Ring);
-        IDeckApp[] builtIn = [notes, timerApp, .. tools];
+        var clockApp = new ClockApp(clock, appSettings.For);
+        var weatherApp = new WeatherApp(new(web), new(machineStore, "weather.json"), clock, appSettings.For);
+        var systemApp = new SystemApp(new SystemMeter(), appSettings.For);
+        var clipboardWatch = new ClipboardWatch();
+        disposables.Push(clipboardWatch);
+        var clipboardApp = new ClipboardApp(clipboardWatch, appSettings.For);
+        IDeckApp[] builtIn = [clockApp, weatherApp, systemApp, notes, timerApp, clipboardApp, .. tools];
         var catalog = new AppCatalog(args.Contains("--sample-app") ? [.. builtIn, new SampleApp()] : builtIn, machine);
         ShortcutManager? shortcuts = null;
         AppManager? manager = null;
@@ -231,7 +238,9 @@ public sealed partial class App : Application
         {
             if (!catalog.IsOn(TimerApp.Description.Id))
                 timerApp.Reset();
+            clipboardApp.Allow(catalog.IsOn(ClipboardApp.Description.Id));
         };
+        clipboardApp.Allow(catalog.IsOn(ClipboardApp.Description.Id));
         appearance.Changed += () =>
         {
             pill.Refresh();
@@ -338,9 +347,21 @@ public sealed partial class App : Application
             notes.Tick();
             ShowReminders();
             updates.Tick();
+            TickLive();
         };
+        TickLive();
         everySecond.Start();
         _ = sync.RunAsync();
+
+        void TickLive()
+        {
+            if (catalog.IsOn(ClockApp.Description.Id))
+                clockApp.Tick();
+            if (catalog.IsOn(SystemApp.Description.Id))
+                systemApp.Tick();
+            if (catalog.IsOn(WeatherApp.Description.Id))
+                _ = weatherApp.TickAsync();
+        }
 
         void OpenLink(string name, string address)
         {
