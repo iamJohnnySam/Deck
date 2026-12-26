@@ -226,7 +226,11 @@ public sealed partial class App : Application
         var bundled = BundledModules.Add(Path.Combine(AppContext.BaseDirectory, "modules"), manager, machine);
         manager.LoadInstalled();
         if (bundled.Concat(manager.LoadProblems).ToList() is { Count: > 0 } problems)
+        {
+            foreach (var problem in problems)
+                log.Error($"App not loaded: {problem}");
             tray.Notify(problems.Count == 1 ? "An app could not be loaded" : "Some apps could not be loaded", string.Join(Environment.NewLine, problems));
+        }
         var known = catalog.All;
         catalog.Changed += () =>
         {
@@ -239,7 +243,7 @@ public sealed partial class App : Application
         IDeckApp Create(InstalledApp added) => added.Manifest.Kind switch
         {
             AppKind.Window => new WindowApp(added, programs),
-            AppKind.Module => ModuleLoader.Load(added, [toolServices], typeof(App).Assembly.GetName().Version!),
+            AppKind.Module => ModuleLoader.Load(added, [toolServices], ModuleLoader.Running),
             _ => new PanelApp(added, panels),
         };
 

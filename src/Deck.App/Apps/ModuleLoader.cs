@@ -12,6 +12,9 @@ public sealed class ModuleException(string message) : Exception(message);
 /// <summary>Loads a module: a library that runs inside Deck and shows its panel in the toolbar.</summary>
 public static class ModuleLoader
 {
+    /// <summary>The Deck that is running, which a module must be built for.</summary>
+    public static Version Running { get; } = typeof(ModuleLoader).Assembly.GetName().Version!;
+
     /// <summary>The version of Deck that a module was built against, read without loading it; null when it uses none of Deck.</summary>
     public static Version? BuiltFor(string dllPath)
     {
@@ -34,9 +37,7 @@ public static class ModuleLoader
         var entry = Path.Combine(app.Folder, app.Manifest.Entry);
         try
         {
-            var built = BuiltFor(entry) ?? throw new ModuleException($"{name} was not made for Deck.");
-            if (built != running)
-                throw new ModuleException($"{name} was made for Deck {built.ToString(3)}, and this is Deck {running.ToString(3)}. Add a version made for this one.");
+            CheckVersion(entry, name, running);
 
             var assembly = new ModuleContext(app.Manifest.Id, app.Folder).FromFile(entry);
             var types = assembly.GetExportedTypes().Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IDeckApp).IsAssignableFrom(t)).ToList();
@@ -50,10 +51,19 @@ public static class ModuleLoader
                 given.FirstOrDefault(p.ParameterType.IsInstanceOfType) ?? throw new ModuleException($"{name} needs {p.ParameterType.Name}, which Deck does not offer.")).ToArray();
             return (IDeckApp)constructor.Invoke(arguments);
         }
-        catch (Exception e) when (e is IOException or BadImageFormatException or ReflectionTypeLoadException or TypeLoadException or FileLoadException or TargetInvocationException)
+        // A module runs with full trust, so anything it or its files throw while it is made keeps it off rather than stopping Deck.
+        catch (Exception e) when (e is not ModuleException)
         {
             throw new ModuleException($"{name} could not be loaded: {(e as TargetInvocationException)?.InnerException?.Message ?? e.Message}");
         }
+    }
+
+    /// <summary>Refuses a module built for another Deck, before it is loaded or installed.</summary>
+    public static void CheckVersion(string entry, string name, Version running)
+    {
+        var built = BuiltFor(entry) ?? throw new ModuleException($"{name} was not made for Deck.");
+        if (built != running)
+            throw new ModuleException($"{name} was made for Deck {built.ToString(3)}, and this is Deck {running.ToString(3)}. Add a version made for this one.");
     }
 
     /// <summary>

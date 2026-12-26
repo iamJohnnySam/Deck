@@ -21,14 +21,9 @@ public sealed class AppManager(AppLibrary library, AppCatalog catalog, AppSettin
         List<string> problems = [];
         foreach (var app in library.All.Where(a => !IsBuiltIn(a.Manifest.Id)))
         {
-            try
-            {
-                catalog.Put(create(app));
-            }
-            catch (ModuleException e)
-            {
-                problems.Add(e.Message);
-            }
+            catalog.Put(Make(app, out var problem));
+            if (problem is not null)
+                problems.Add(problem);
         }
 
         LoadProblems = problems;
@@ -38,11 +33,22 @@ public sealed class AppManager(AppLibrary library, AppCatalog catalog, AppSettin
     public AppPackage? Open(string path, out IReadOnlyList<string> problems)
     {
         var package = AppPackage.Open(path, Path.Combine(paths.Root, "incoming"), out problems);
-        if (package is null || !IsBuiltIn(package.Manifest.Id))
+        if (package is null)
+            return null;
+        try
+        {
+            if (IsBuiltIn(package.Manifest.Id))
+                throw new ModuleException($"The id '{package.Manifest.Id}' belongs to one of Deck's own tools. The app needs a different one.");
+            if (package.Manifest.Kind == AppKind.Module)
+                ModuleLoader.CheckVersion(Path.Combine(package.Folder, package.Manifest.Entry), package.Manifest.Name, ModuleLoader.Running);
             return package;
-        problems = [$"The id '{package.Manifest.Id}' belongs to one of Deck's own tools. The app needs a different one."];
-        package.Dispose();
-        return null;
+        }
+        catch (Exception e) when (e is ModuleException or IOException or UnauthorizedAccessException or BadImageFormatException)
+        {
+            problems = [e.Message];
+            package.Dispose();
+            return null;
+        }
     }
 
     /// <summary>Call once the user has agreed to what the app asks for. Returns a message when it could not be installed.</summary>
@@ -52,19 +58,30 @@ public sealed class AppManager(AppLibrary library, AppCatalog catalog, AppSettin
         {
             var id = package.Manifest.Id;
             var wasOff = catalog.All.Any(a => a.Descriptor.Id == id) && !catalog.StateOf(id).Enabled;
-            catalog.Put(create(library.Install(package)));
+            catalog.Put(Make(library.Install(package), out var problem));
             catalog.Approve(id);
             if (wasOff)
                 catalog.SetEnabled(id, false);
-            return null;
+            return problem;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return InUse(package.Manifest.Name, e);
         }
+    }
+
+    /// <summary>An app that cannot be made stands in the catalog as a note of why, so it can still be found in Settings and removed.</summary>
+    private IDeckApp Make(InstalledApp app, out string? problem)
+    {
+        try
+        {
+            problem = null;
+            return create(app);
+        }
         catch (ModuleException e)
         {
-            return e.Message;
+            problem = e.Message;
+            return new NotLoadedApp(app, e.Message);
         }
     }
 

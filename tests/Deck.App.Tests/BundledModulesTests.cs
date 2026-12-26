@@ -86,8 +86,38 @@ public sealed class BundledModulesTests : IDisposable
         // A library that names no Deck stands in for one built for another version.
         Module("deck/apps", Path.Combine(AppContext.BaseDirectory, "Deck.Core.dll"));
         machine.Update(m => m with { ModulesAdded = [Id] });
+        catalog.Update(Id, s => s with { Enabled = false, Hidden = true, Order = 3, Approved = ["module"] });
         Assert.Empty(Add());
         Assert.Equal(File.ReadAllBytes(ModuleDll), File.ReadAllBytes(Installed));
+        Assert.Equal((false, true, 3), (catalog.StateOf(Id).Enabled, catalog.StateOf(Id).Hidden, catalog.StateOf(Id).Order));
+    }
+
+    [Fact]
+    public void A_module_rebuilt_for_the_same_Deck_is_updated()
+    {
+        Add();
+        File.AppendAllText(folder[$"bundled/{Id}/deck.json"], " ");
+        File.WriteAllBytes(Installed, [.. File.ReadAllBytes(ModuleDll), 0]);
+        Add();
+        Assert.Equal(File.ReadAllBytes(ModuleDll), File.ReadAllBytes(Installed));
+    }
+
+    [Fact]
+    public void A_bundled_module_that_cannot_be_read_is_reported()
+    {
+        using var locked = File.Open(folder[$"bundled/{Id}/deck.json"], FileMode.Open, FileAccess.Read, FileShare.None);
+        Assert.Single(Add());
+        Assert.False(File.Exists(Installed));
+    }
+
+    [Fact]
+    public void The_users_own_app_with_the_same_id_is_left_alone()
+    {
+        folder.Write($"deck/apps/{Id}/deck.json", $$"""{ "manifestVersion": 1, "id": "{{Id}}", "name": "Mine", "version": "1", "type": "panel", "entry": "index.html" }""");
+        folder.Write($"deck/apps/{Id}/index.html", "mine");
+        machine.Update(m => m with { ModulesAdded = [Id] });
+        Assert.Empty(Add());
+        Assert.Equal("mine", folder.Read($"deck/apps/{Id}/index.html"));
     }
 
     [Fact]

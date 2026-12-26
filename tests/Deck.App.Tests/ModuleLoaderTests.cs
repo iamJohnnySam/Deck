@@ -49,6 +49,17 @@ public sealed class ModuleLoaderTests : IDisposable
     }
 
     [Fact]
+    public void A_module_whose_file_cannot_be_read_is_refused()
+    {
+        // Windows refuses to open a folder as a file, as it refuses a file the user may not read.
+        var installed = Installed();
+        var entry = Path.Combine(installed.Folder, installed.Manifest.Entry);
+        File.Delete(entry);
+        Directory.CreateDirectory(entry);
+        Assert.StartsWith("Test module could not be loaded", Assert.Throws<ModuleException>(() => ModuleLoader.Load(installed, [TimeProvider.System], Running)).Message);
+    }
+
+    [Fact]
     public void BuiltFor_reads_the_Deck_version() =>
         Assert.Equal(Running, ModuleLoader.BuiltFor(Path.Combine(AppContext.BaseDirectory, "Deck.TestModule.dll")));
 }
