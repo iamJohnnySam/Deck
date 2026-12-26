@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Module.props" />
+  <PropertyGroup>
+    <AssemblyName>MeetingMinutes</AssemblyName>
+    <RootNamespace>Deck.Modules.MeetingMinutes</RootNamespace>
+  </PropertyGroup>
+</Project>

@@ -16,6 +16,13 @@
                        "sha256":  "ffd91a53e3273e2508940079b02f280c3952852afbb78ef8a1b3918dd60438a2"
                    },
                    {
+                       "id":  "meeting-minutes",
+                       "name":  "Meeting minutes",
+                       "type":  "module",
+                       "version":  "1.0.0",
+                       "deck":  "0.11.0"
+                   },
+                   {
                        "id":  "mouse-mover",
                        "name":  "Mouse mover",
                        "type":  "module",
