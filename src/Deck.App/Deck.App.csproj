@@ -8,7 +8,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.9.3</Version>
+    <Version>0.10.0</Version>
     <StartupObject>Deck.App.App</StartupObject>
     <ApplicationIcon>Assets/deck.ico</ApplicationIcon>
     <!-- DPI awareness is declared in the manifest, which WPF requires. -->
