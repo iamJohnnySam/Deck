@@ -5,7 +5,7 @@
                        "name":  "Auto clicker",
                        "type":  "module",
                        "version":  "1.1.0",
-                       "deck":  "0.11.0"
+                       "deck":  "0.12.0"
                    },
                    {
                        "id":  "io.github.iamjohnnysam.viewer",
@@ -20,14 +20,14 @@
                        "name":  "Meeting minutes",
                        "type":  "module",
                        "version":  "1.0.0",
-                       "deck":  "0.11.0"
+                       "deck":  "0.12.0"
                    },
                    {
                        "id":  "mouse-mover",
                        "name":  "Mouse mover",
                        "type":  "module",
                        "version":  "1.0.0",
-                       "deck":  "0.11.0"
+                       "deck":  "0.12.0"
                    }
                ]
 }
