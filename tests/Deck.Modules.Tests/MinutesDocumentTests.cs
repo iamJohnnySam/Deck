@@ -23,6 +23,14 @@ public class MinutesDocumentTests
     }
 
     [Fact]
+    public void Minutes_are_written_in_the_font_of_the_rest_of_Deck() => OnUiThread(() =>
+        Assert.Equal("Segoe UI Variable Text, Segoe UI", MinutesDocument.ToDocument([], "").FontFamily.Source));
+
+    [Fact]
+    public void Minutes_and_sticky_notes_can_be_told_apart_on_the_bar() =>
+        Assert.NotEqual(Deck.App.Notes.NotesApp.Description.Icon, new MeetingMinutes.MeetingMinutes(ModuleDescriptor.Of("meeting-minutes")).Descriptor.Icon);
+
+    [Fact]
     public void What_is_shown_reads_back_the_same() => OnUiThread(() =>
     {
         using var folder = new Deck.Core.Tests.TempFolder();

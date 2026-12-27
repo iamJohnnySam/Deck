@@ -19,7 +19,7 @@
                        "id":  "meeting-minutes",
                        "name":  "Meeting minutes",
                        "type":  "module",
-                       "version":  "1.0.0",
+                       "version":  "1.0.1",
                        "deck":  "0.12.0"
                    },
                    {
