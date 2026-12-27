@@ -16,7 +16,8 @@ public static class MinutesDocument
 
     public static FlowDocument ToDocument(IReadOnlyList<MinuteLine> lines, string minutesFolder)
     {
-        var document = new FlowDocument { PagePadding = new(0) };
+        // A document does not take the font of its window: it would be Georgia.
+        var document = new FlowDocument { PagePadding = new(0), FontFamily = new("Segoe UI Variable Text, Segoe UI") };
         List<List> open = [];
         foreach (var line in lines)
         {

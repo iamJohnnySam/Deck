@@ -10,7 +10,7 @@ public sealed class MeetingMinutes(AppDescriptor descriptor) : IDeckApp
     private readonly Dictionary<string, MinutesWindow> open = new(StringComparer.OrdinalIgnoreCase);
     private AppSettings? settings;
 
-    public AppDescriptor Descriptor { get; } = descriptor with { Icon = "\uE70B" };
+    public AppDescriptor Descriptor { get; } = descriptor with { Icon = "\uE716" };
 
     /// <summary>The folder from Settings, or Documents\Meeting minutes.</summary>
     public string Folder => settings?.Get<string>("folder") is { Length: > 0 } chosen
