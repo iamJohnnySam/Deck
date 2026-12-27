@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "auto-clicker",
   "name": "Auto clicker",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "iamJohnnySam",
   "type": "module",
   "entry": "AutoClicker.dll",
@@ -14,6 +14,8 @@
     {"key": "count", "label": "Stop after this many (0 for never)", "type": "number", "default": 0, "min": 0, "max": 1000000},
     {"key": "place", "label": "Where", "type": "choice", "default": "At the pointer", "choices": ["At the pointer", "At a fixed point"], "local": true},
     {"key": "point", "label": "Fixed point (x, y)", "type": "text", "default": "", "local": true},
+    {"key": "pauseOnMove", "label": "Pause while the mouse moves", "type": "toggle", "default": false},
+    {"key": "still", "label": "Carry on once the mouse is still for (seconds)", "type": "number", "default": 1, "min": 0.1, "max": 60},
     {"key": "delay", "label": "Countdown before starting (seconds)", "type": "number", "default": 3, "min": 1, "max": 60},
     {"key": "mark", "label": "Show a mark on screen while running", "type": "toggle", "default": true}
   ]

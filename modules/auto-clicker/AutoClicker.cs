@@ -13,9 +13,10 @@ public sealed class AutoClicker(AppDescriptor descriptor, ToolServices services)
     private const string FixedPoint = "At a fixed point";
     private ClickPlan? plan;
     private ClickRun? run;
+    private MouseStill? still;
     private bool isCountingDown;
 
-    public override IReadOnlyList<string> MainSettings { get; } = ["every", "button", "clicks", "count", "place"];
+    public override IReadOnlyList<string> MainSettings { get; } = ["every", "button", "clicks", "count", "place", "pauseOnMove"];
     public override string StartText => $"Start ({Delay.TotalSeconds:0.#} s)";
     public override bool ReadsSettingsWhileRunning => false;
 
@@ -68,6 +69,7 @@ public sealed class AutoClicker(AppDescriptor descriptor, ToolServices services)
     {
         var firstAt = Now + Delay;
         run = new(plan!, firstAt);
+        still = Settings.Get<bool>("pauseOnMove") ? new(Mouse.Position, TimeSpan.FromSeconds(Settings.Get<double>("still"))) : null;
         isCountingDown = true;
         // Often enough to keep the pace, and to count down smoothly.
         Every(TimeSpan.FromMilliseconds(plan!.Every.TotalMilliseconds < 200 ? 5 : 25), Tick);
@@ -80,6 +82,8 @@ public sealed class AutoClicker(AppDescriptor descriptor, ToolServices services)
 
     private void Tick()
     {
+        // Looked at every time, not only when a click is due, so that no movement in between is missed.
+        var isMoving = still?.IsMoving(Mouse.Position, run!.Plan.At, Now) ?? false;
         if (!run!.IsDue(Now))
         {
             if (isCountingDown)
@@ -95,6 +99,7 @@ public sealed class AutoClicker(AppDescriptor descriptor, ToolServices services)
         }
 
         var waiting = Mouse.AnyButtonDown ? "Waiting while a mouse button is held."
+            : isMoving ? "Paused while the mouse moves."
             : Mouse.TargetAt(run.Plan.At ?? Mouse.Position) switch
             {
                 ClickTarget.Deck => "Waiting while the pointer is over Deck.",

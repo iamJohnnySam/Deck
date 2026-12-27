@@ -40,11 +40,21 @@ public class ModuleManifestTests
     [Theory]
     [InlineData("auto-clicker")]
     [InlineData("mouse-mover")]
-    public void The_settings_are_the_ones_Deck_had(string id)
+    public void The_settings_Deck_had_are_still_there(string id)
     {
+        // A module may have gained settings since.
         var settings = ModuleDescriptor.Of(id).Settings
+            .Where(s => Before.Any(b => b.App == id && b.Key == s.Key))
             .Select(s => (id, s.Key, s.Label, s.Type, s.Default.GetRawText(), s.Min, s.Max, s.Choices is null ? null : string.Join("|", s.Choices), s.Local));
         Assert.Equal(Before.Where(b => b.App == id), settings);
+    }
+
+    [Fact]
+    public void Pausing_the_clicker_is_off_until_chosen()
+    {
+        var settings = ModuleDescriptor.Of("auto-clicker").Settings;
+        Assert.Equal("false", settings.Single(s => s.Key == "pauseOnMove").Default.GetRawText());
+        Assert.Equal((SettingType.Number, "1", 0.1, 60), settings.Where(s => s.Key == "still").Select(s => (s.Type, s.Default.GetRawText(), s.Min!.Value, s.Max!.Value)).Single());
     }
 
     [Theory]

@@ -27,7 +27,16 @@ public sealed class FakeMouse(ManualClock clock) : IMouse
 
     public void UserActs() => lastInput = clock.Now;
     public ClickTarget TargetAt(PixelPoint point) => Target;
-    public bool Click(MouseButton button, bool twice, PixelPoint? at) => Send($"{button}{(twice ? " twice" : "")}{(at is { } p ? $" at {p.X},{p.Y}" : "")}");
+
+    public bool Click(MouseButton button, bool twice, PixelPoint? at)
+    {
+        if (!Send($"{button}{(twice ? " twice" : "")}{(at is { } p ? $" at {p.X},{p.Y}" : "")}"))
+            return false;
+        // As in Windows, a click at a point leaves the pointer there.
+        Position = at ?? Position;
+        return true;
+    }
+
     public bool Nudge() => Send("nudge");
     public bool Scroll() => Send("scroll");
 
@@ -214,6 +223,121 @@ public sealed class ToolTests : IDisposable
         clicker.Start();
         Pass(4);
         Assert.Empty(mouse.Sent);
+    }
+
+    /// <summary>The pointer moves 5 pixels every 50 ms.</summary>
+    private void PassMoving(double seconds)
+    {
+        for (var i = 0; i < seconds * 20; i++)
+        {
+            mouse.Position = new(mouse.Position.X + (i % 40 < 20 ? 5 : -5), mouse.Position.Y);
+            Pass(0.05);
+        }
+    }
+
+    [Fact]
+    public void Moving_the_mouse_does_not_pause_clicking_unless_asked()
+    {
+        clicker.Start();
+        Pass(3);
+        PassMoving(1);
+        Assert.InRange(mouse.Sent.Count, 9, 12);
+    }
+
+    [Fact]
+    public void Clicking_pauses_while_the_mouse_moves_and_carries_on_once_it_is_still()
+    {
+        Set(clicker, "pauseOnMove", true);
+        clicker.Start();
+        Pass(4);
+        var before = mouse.Sent.Count;
+        Assert.InRange(before, 9, 12);
+
+        PassMoving(2);
+        Assert.InRange(mouse.Sent.Count, before, before + 1);
+        Assert.True(clicker.IsRunning);
+        Assert.Contains("Paused", clicker.Status);
+
+        before = mouse.Sent.Count;
+        Pass(0.8);
+        Assert.Equal(before, mouse.Sent.Count);
+        Pass(1.3);
+        Assert.InRange(mouse.Sent.Count, before + 8, before + 13);
+        Assert.StartsWith("Clicking", clicker.Status);
+    }
+
+    [Fact]
+    public void How_long_the_mouse_must_be_still_can_be_set()
+    {
+        Set(clicker, "pauseOnMove", true);
+        Set(clicker, "still", 5);
+        clicker.Start();
+        PassMoving(4);
+        Pass(4.8);
+        Assert.Empty(mouse.Sent);
+        Pass(1);
+        Assert.NotEmpty(mouse.Sent);
+    }
+
+    [Fact]
+    public void A_pause_uses_up_none_of_the_set_number()
+    {
+        Set(clicker, "pauseOnMove", true);
+        Set(clicker, "count", 5);
+        clicker.Start();
+        PassMoving(6);
+        Assert.Empty(mouse.Sent);
+        Pass(3);
+        Assert.Equal(5, mouse.Sent.Count);
+    }
+
+    [Fact]
+    public void A_tremble_of_the_mouse_does_not_pause_clicking()
+    {
+        Set(clicker, "pauseOnMove", true);
+        clicker.Start();
+        Pass(3);
+        for (var i = 0; i < 20; i++)
+        {
+            mouse.Position = new(500 + (i % 2), 500);
+            Pass(0.05);
+        }
+
+        Assert.InRange(mouse.Sent.Count, 9, 12);
+    }
+
+    [Fact]
+    public void A_slow_movement_also_pauses_clicking()
+    {
+        Set(clicker, "pauseOnMove", true);
+        clicker.Start();
+        Pass(3.2);
+        var before = mouse.Sent.Count;
+        for (var i = 0; i < 40; i++)
+        {
+            mouse.Position = new(mouse.Position.X + 1, 500);
+            Pass(0.05);
+        }
+
+        Assert.InRange(mouse.Sent.Count, before, before + 3);
+    }
+
+    [Fact]
+    public void Going_to_the_fixed_point_is_not_the_user_moving_the_mouse()
+    {
+        Set(clicker, "pauseOnMove", true);
+        Set(clicker, "place", "At a fixed point");
+        Set(clicker, "point", "1000, 20");
+        clicker.Start();
+        Pass(4);
+        Assert.InRange(mouse.Sent.Count, 9, 12);
+
+        var before = mouse.Sent.Count;
+        PassMoving(2);
+        Assert.InRange(mouse.Sent.Count, before, before + 1);
+        Pass(1.5);
+        Assert.True(mouse.Sent.Count > before + 2);
+        Assert.Equal(new(1000, 20), mouse.Position);
     }
 
     [Fact]
@@ -702,7 +826,7 @@ public sealed class ToolTests : IDisposable
     public void The_panel_offers_the_main_settings_and_one_button()
     {
         using var panel = new ToolPanelViewModel(clicker, registry.For(clicker.Descriptor));
-        Assert.Equal(["every", "button", "clicks", "count", "place"], panel.Editors.Select(e => e.Key));
+        Assert.Equal(["every", "button", "clicks", "count", "place", "pauseOnMove"], panel.Editors.Select(e => e.Key));
         Assert.Equal("Start (3 s)", panel.ButtonText);
         panel.Editors[0].Text = "50";
         Assert.Equal(50, registry.For(clicker.Descriptor).Get<double>("every"));
