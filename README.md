@@ -26,7 +26,7 @@ Deck works on 64-bit Windows 11, and Windows 10 from version 1809. It starts wit
 - **Sticky notes.** Plain notes, checklists and reminders that float on the desktop in seven colours. Search them in the panel, hide the ones you don't need, and get deleted ones back from the bin for 30 days.
 - **GitHub issues on your desktop.** Tie a note to a repository to see its open issues with their labels, and add a new one without leaving what you are doing. Click an issue to open it in your browser.
 - **Reminders** once or repeating, with snooze. Any you missed while the PC was off are waiting when Deck next starts.
-- **Auto clicker.** A module that comes with Deck. Any mouse button, once or twice, from every 10 ms, at the pointer or a fixed point, until you stop it or after a set number.
+- **Auto clicker.** A module that comes with Deck. Any mouse button, once or twice, from every 10 ms, at the pointer or a fixed point, until you stop it or after a set number. It can pause while you move the mouse.
 - **Meeting minutes.** A module that comes with Deck. Name a meeting, give its date and times or the full day, and take minutes with styles, bullets, headings and pictures. Each meeting is a markdown file.
 - **Mouse mover.** A module that comes with Deck. Moves the pointer a little and back when the PC has not been used for a while. Choose the wait, movement, days and hours. It lets go as soon as you take the mouse.
 - **One shortcut stops both:** Ctrl+Alt+S, which you can change. Neither starts without it, and both stop when Windows locks.

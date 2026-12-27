@@ -19,6 +19,7 @@ Checks that need a real screen, mouse or sign-in. Run them against a Release bui
 | Actions from an added app's right-click menu | Not yet checked |
 | Typing, Tab and a screen reader inside a panel app | Not yet checked |
 | Auto clicker clicks at the pointer and at a fixed point, and Ctrl+Alt+S stops it at 10 ms | Not yet checked |
+| Auto clicker set to pause does so while the mouse moves, at the pointer and at a fixed point, and carries on after | Not yet checked |
 | Mouse mover moves and returns, and lets go when the mouse is taken | Not yet checked |
 | Updating from 0.9.2 keeps the clicker and the mover, with their settings, and whether each was on, hidden and where it was | Not yet checked |
 | A removed module stays removed after restarting Deck | Not yet checked |
