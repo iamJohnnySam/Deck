@@ -52,9 +52,7 @@ public static class NoteText
                 switch (block)
                 {
                     case Paragraph paragraph:
-                        List<TextPart> parts = [];
-                        Collect(paragraph.Inlines, false, false, parts);
-                        lines.Add(new(parts, depth));
+                        lines.Add(new(PartsOf(paragraph), depth));
                         break;
                     case List list:
                         foreach (var item in list.ListItems)
@@ -66,6 +64,14 @@ public static class NoteText
                 }
             }
         }
+    }
+
+    /// <summary>A paragraph's text with its styles, for other apps that edit styled text.</summary>
+    public static List<TextPart> PartsOf(Paragraph paragraph)
+    {
+        List<TextPart> parts = [];
+        Collect(paragraph.Inlines, false, false, parts);
+        return parts;
     }
 
     // Underline and strikethrough belong to an element and all inside it, while bold and italic are inherited.
@@ -100,7 +106,7 @@ public static class NoteText
 
     private static bool Has(Inline inline, TextDecorationLocation location) => inline.TextDecorations?.Any(d => d.Location == location) == true;
 
-    private static IEnumerable<Inline> ToInlines(TextPart part)
+    public static IEnumerable<Inline> ToInlines(TextPart part)
     {
         var pieces = part.Text.Split('\n');
         for (var i = 0; i < pieces.Length; i++)

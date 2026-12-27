@@ -3,6 +3,7 @@
 ## A new version
 
 1. Write what changed in `docs/releases/v1.2.3.md`. People see it on the release page.
+1. Run `./build/record-build.ps1` so [modules/builds.json](../modules/builds.json) has the modules at this version, and commit it.
 2. Go through [manual-checks.md](manual-checks.md).
 3. Push a tag with the same name:
 

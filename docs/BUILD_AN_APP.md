@@ -210,7 +210,7 @@ To build one inside this repository, make a folder in `modules/` with `deck.json
 4. Close Deck, start it again and check that your data is still there.
 5. Zip the folder. An app may hold up to 2,000 files and 200 MB.
 
-To update an app, raise `version` and add it again. Settings and data stay.
+To update an app, raise `version` and add it again. Settings and data stay. To have everyone's Deck offer the update, list it in a builds list with `build/record-build.ps1` (see [modules](../modules/README.md#versions-and-updates)).
 
 ## Samples
 

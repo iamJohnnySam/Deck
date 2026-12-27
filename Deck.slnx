@@ -6,6 +6,7 @@
   <Folder Name="/modules/">
     <Project Path="modules/auto-clicker/AutoClicker.csproj" />
     <Project Path="modules/mouse-mover/MouseMover.csproj" />
+    <Project Path="modules/meeting-minutes/MeetingMinutes.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Deck.App.Tests/Deck.App.Tests.csproj" />

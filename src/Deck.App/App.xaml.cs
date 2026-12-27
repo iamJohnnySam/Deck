@@ -30,6 +30,19 @@ public sealed partial class App : Application
     private SyncRunner? sync;
     private NotesApp? notes;
     private Log? log;
+    private AppUpdates? appUpdates;
+
+    private async Task CheckAppsAsync()
+    {
+        try
+        {
+            await appUpdates!.CheckAsync();
+        }
+        catch (Exception e)
+        {
+            log?.Error("Could not look for app updates", e);
+        }
+    }
 
     [STAThread]
     private static void Main()
@@ -79,6 +92,7 @@ public sealed partial class App : Application
 
         // What Deck opens starts in Deck's working folder. That must not be the program folder, or it could not be replaced or removed.
         var args = StartArguments.WithFullPaths(e.Args, Environment.CurrentDirectory);
+        var toAdd = AddRequests.Value(args) is { } value ? AddRequests.Resolve(value, Environment.CurrentDirectory) : null;
         Environment.CurrentDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
         // A separate data folder keeps a test copy apart from the real one, and out of Windows startup.
@@ -88,6 +102,8 @@ public sealed partial class App : Application
 
         var instance = new SingleInstance(paths.Root);
         disposables.Push(instance);
+        if (toAdd is not null)
+            AddRequests.Write(paths.Root, toAdd);
         if (!instance.IsFirst)
         {
             instance.SignalFirst();
@@ -258,6 +274,12 @@ public sealed partial class App : Application
         var library = new AppLibrary(Path.Combine(paths.Root, "apps"));
         var programs = new WindowServices(paths.Data, paths.AppsLive, secretPrefix, () => (theme.IsDark ? "dark" : "light", theme.Accent));
         manager = new AppManager(library, catalog, appSettings, folderSync, paths, Create);
+
+        // Newer builds of added apps, from the list in Deck's repository and then the person's own lists.
+        var repositoryList = BuildInfo.Repository.Replace("https://github.com/", "https://raw.githubusercontent.com/", StringComparison.Ordinal) + "/main/modules/builds.json";
+        appUpdates = new AppUpdates(() => library.All.Select(a => a.Manifest), () => [repositoryList, .. machine.Current.AppLists],
+            AppUpdates.ReadAsync, Path.Combine(paths.Root, "downloads"), BuildInfo.Version, log);
+        var nextAppCheck = clock.GetUtcNow() + TimeSpan.FromMinutes(1);
         var bundled = BundledModules.Add(Path.Combine(AppContext.BaseDirectory, "modules"), manager, machine);
         manager.LoadInstalled();
         if (bundled.Concat(manager.LoadProblems).ToList() is { Count: > 0 } problems)
@@ -282,7 +304,56 @@ public sealed partial class App : Application
             _ => new PanelApp(added, panels),
         };
 
-        instance.OnSignal(() => Dispatcher.BeginInvoke(Open));
+        instance.OnSignal(() => Dispatcher.BeginInvoke(() =>
+        {
+            if (!TakeAddRequests())
+                Open();
+        }));
+        TakeAddRequests();
+
+        // Each request opens the add review; nothing is added without the person agreeing there.
+        bool TakeAddRequests()
+        {
+            var requests = AddRequests.Take(paths.Root);
+            foreach (var request in requests)
+            {
+                if (File.Exists(request) || Directory.Exists(request))
+                    windows.AddApp(request);
+                else
+                    _ = AddByIdAsync(request);
+            }
+
+            return requests.Count > 0;
+        }
+
+        async Task AddByIdAsync(string id)
+        {
+            try
+            {
+                await AddAsync(id);
+            }
+            catch (Exception e)
+            {
+                log?.Error($"Could not add {id}", e);
+                tray.Notify("No app was added", $"{id} could not be added. ({e.Message})");
+            }
+        }
+
+        async Task AddAsync(string id)
+        {
+            var build = AppDescriptor.IsValidId(id) ? await appUpdates.FindAsync(id) : null;
+            if (build is null)
+            {
+                tray.Notify("No app to add", $"No builds list has an app called {id}.");
+                return;
+            }
+
+            var (path, problem) = await appUpdates.DownloadAsync(build);
+            if (path is null)
+                tray.Notify($"{build.Name} was not added", problem!);
+            else
+                windows.AddApp(path);
+        }
 
         if (shortcuts.RegisterAll() is { Count: > 0 } unavailable)
             tray.Notify("Deck shortcut unavailable", $"{string.Join(", ", unavailable)} is used by another program. Choose another in Settings.");
@@ -359,6 +430,11 @@ public sealed partial class App : Application
             ShowReminders();
             updates.Tick();
             TickLive();
+            if (machine.Current.CheckForUpdates && clock.GetUtcNow() >= nextAppCheck)
+            {
+                nextAppCheck = clock.GetUtcNow() + TimeSpan.FromDays(1);
+                _ = CheckAppsAsync();
+            }
         };
         TickLive();
         everySecond.Start();
@@ -479,7 +555,7 @@ public sealed partial class App : Application
         SettingsWindow MainWindow()
         {
             var settings = new SettingsViewModel(machine, appearance, catalog, shortcuts!, windows!, monitors.Current, paths.Root, manager, stopSwitch,
-                new(updates, machine, RestartToUpdate, address => OpenLink("The page", address)), theme);
+                new(updates, machine, RestartToUpdate, address => OpenLink("The page", address)), theme, appUpdates);
             if (sync.Last is { } last)
                 settings.ShowSync(last);
             sync.Finished += settings.ShowSync;
