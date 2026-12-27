@@ -1,16 +1,16 @@
 {
   "manifestVersion": 1,
   "id": "io.github.iamjohnnysam.viewer",
-  "name": "Viewer",
-  "version": "1.0.0",
+  "name": "CAD Viewer",
+  "version": "1.0.1",
   "author": "iamJohnnySam",
   "icon": "icon.png",
   "type": "window",
   "entry": "Viewer.exe",
   "actions": [
     { "id": "open", "label": "Open a file..." },
-    { "id": "register", "label": "Offer Viewer for CAD files in Explorer" },
-    { "id": "unregister", "label": "Stop offering Viewer for CAD files" }
+    { "id": "register", "label": "Offer CAD Viewer for CAD files in Explorer" },
+    { "id": "unregister", "label": "Stop offering CAD Viewer for CAD files" }
   ],
   "settings": [
     { "key": "units", "label": "Show sizes in", "type": "choice", "choices": ["Millimetres", "Inches"], "default": "Millimetres" },

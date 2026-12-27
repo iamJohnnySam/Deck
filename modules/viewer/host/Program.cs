@@ -29,11 +29,11 @@ static class Program
             {
                 case "register":
                     FileTypes.Register();
-                    MessageBox.Show("Viewer is now in the \"Open with\" list for STEP, IGES, STL, OBJ, 3MF, glTF and DXF files.\n\nTo make it the one that opens them on a double-click, right-click such a file, choose Open with > Choose another app, pick Viewer and tick \"Always\".", "Viewer");
+                    MessageBox.Show("CAD Viewer is now in the \"Open with\" list for STEP, IGES, STL, OBJ, 3MF, glTF and DXF files.\n\nTo make it the one that opens them on a double-click, right-click such a file, choose Open with > Choose another app, pick CAD Viewer and tick \"Always\".", "CAD Viewer");
                     return;
                 case "unregister":
                     FileTypes.Unregister();
-                    MessageBox.Show("Viewer is no longer offered for CAD files.", "Viewer");
+                    MessageBox.Show("CAD Viewer is no longer offered for CAD files.", "CAD Viewer");
                     return;
                 case "open":
                     pick = true;
@@ -84,7 +84,7 @@ sealed class ViewerForm : Form
         this.env = env;
         startFile = file;
         this.pick = pick;
-        Text = "Viewer";
+        Text = "CAD Viewer";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         Size = new Size(1280, 820);
         MinimumSize = new Size(640, 420);
@@ -104,7 +104,7 @@ sealed class ViewerForm : Form
         }
         catch (WebView2RuntimeNotFoundException)
         {
-            MessageBox.Show("Viewer needs Microsoft Edge WebView2, which is missing from this PC.\n\nGet it free from https://go.microsoft.com/fwlink/p/?LinkId=2124703 and start Viewer again.", "Viewer");
+            MessageBox.Show("CAD Viewer needs Microsoft Edge WebView2, which is missing from this PC.\n\nGet it free from https://go.microsoft.com/fwlink/p/?LinkId=2124703 and start CAD Viewer again.", "CAD Viewer");
             Close();
             return;
         }
@@ -207,7 +207,7 @@ sealed class ViewerForm : Form
                     Open(dropped.Path);
                 break;
             case "title":
-                Text = (string?)message!["text"] ?? "Viewer";
+                Text = (string?)message!["text"] ?? "CAD Viewer";
                 break;
             case "saveImage":
                 SaveImage((string)message!["data"]!, (string?)message["name"] ?? "view.png");
@@ -289,7 +289,7 @@ static class FileTypes
         {
             key.SetValue("", "CAD file");
             using (var icon = key.CreateSubKey("DefaultIcon")) icon.SetValue("", $"\"{exe}\",0");
-            using (var open = key.CreateSubKey(@"shell\open")) open.SetValue("FriendlyAppName", "Viewer");
+            using (var open = key.CreateSubKey(@"shell\open")) open.SetValue("FriendlyAppName", "CAD Viewer");
             using var command = key.CreateSubKey(@"shell\open\command");
             command.SetValue("", $"\"{exe}\" \"%1\"");
         }

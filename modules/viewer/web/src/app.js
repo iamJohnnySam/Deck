@@ -65,7 +65,7 @@ async function openFile(file) {
   const extension = file.name.split('.').pop().toLowerCase();
   const kind = MODEL_EXTENSIONS.includes(extension) ? 'model' : extension === 'dxf' ? 'drawing' : extension === 'pdf' ? 'pdf' : null;
   if (!kind) {
-    showError(`Viewer does not open .${extension} files. It opens STEP, IGES, BREP, STL, OBJ, 3MF, glTF, DXF and PDF.`);
+    showError(`CAD Viewer does not open .${extension} files. It opens STEP, IGES, BREP, STL, OBJ, 3MF, glTF, DXF and PDF.`);
     return;
   }
   closeView();
@@ -103,7 +103,7 @@ async function openFile(file) {
     }
     file.seconds = (performance.now() - started) / 1000;
     $('start').hidden = true;
-    send({ type: 'title', text: `${file.name} - Viewer` });
+    send({ type: 'title', text: `${file.name} - CAD Viewer` });
     showToolbar();
     showProperties();
     showStatus();
@@ -129,7 +129,7 @@ function closeView() {
   $('panel').hidden = true;
   $('start').hidden = false;
   $('status').textContent = '';
-  send({ type: 'title', text: 'Viewer' });
+  send({ type: 'title', text: 'CAD Viewer' });
 }
 
 function busy(text) {

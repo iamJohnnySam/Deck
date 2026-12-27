@@ -1,4 +1,4 @@
-# Viewer
+# CAD Viewer
 
 A light 3D and 2D file viewer for [Deck](https://github.com/iamJohnnySam/Deck), made to run on modest PCs.
 
@@ -21,7 +21,7 @@ This makes `modules\viewer\out\Viewer` and `modules\viewer\out\Viewer.zip`. The 
 
 In Deck, open Settings, Apps, and add `out\Viewer` or `out\Viewer.zip`. Deck's settings for it hold units, decimals, quality, up axis, edges and material density.
 
-To open files from Explorer, use the app's **Offer Viewer for CAD files in Explorer** action once.
+To open files from Explorer, use the app's **Offer CAD Viewer for CAD files in Explorer** action once.
 
 ## Quality
 
