@@ -9,11 +9,11 @@
                    },
                    {
                        "id":  "io.github.iamjohnnysam.viewer",
-                       "name":  "Viewer",
+                       "name":  "CAD Viewer",
                        "type":  "window",
-                       "version":  "1.0.0",
-                       "file":  "https://github.com/iamJohnnySam/Deck/releases/download/viewer-1.0.0/Viewer.zip",
-                       "sha256":  "ffd91a53e3273e2508940079b02f280c3952852afbb78ef8a1b3918dd60438a2"
+                       "version":  "1.0.1",
+                       "file":  "https://github.com/iamJohnnySam/Deck/releases/download/viewer-1.0.1/Viewer.zip",
+                       "sha256":  "7bcf43e3b45bc0debeb3186776c5ea6f3dac946307ef40243c80a3fa0b00845c"
                    },
                    {
                        "id":  "meeting-minutes",
