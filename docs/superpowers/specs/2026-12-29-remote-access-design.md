@@ -20,7 +20,7 @@ Each step works on its own and ships on its own.
 
 ## Anti-goals
 
-- Anyone without the shared passphrase connecting, or reading what passes between the PCs. That includes GitHub and Cloudflare.
+- Anyone without the shared passphrase connecting, or reading what passes between the PCs. That includes GitHub and the TURN service.
 - A PC sharing anything it was not told to share: only the folders listed in its settings, and nothing above them.
 - Accepting connections while the module is switched off.
 
@@ -35,7 +35,7 @@ Each step works on its own and ships on its own.
 
 The WebRTC link needs two things around it: a way for the PCs to exchange their connection details, and a relay for networks where a direct link fails. A STUN test from the first PC this is for showed a different public port for each server it talked to. With that kind of router, a direct link from outside usually fails, so a relay is needed.
 
-The other ways considered were a mailbox in a private GitHub repository for the files themselves (simple, but slow and no screen later), and a relay on the home PC (no third party, but an open port on the home router). The choice was WebRTC with Cloudflare's TURN service as the relay.
+The other ways considered were a mailbox in a private GitHub repository for the files themselves (simple, but slow and no screen later), and a relay on the home PC (no third party, but an open port on the home router). The choice was WebRTC with a TURN relay. Cloudflare's TURN service was picked first, then dropped because it needs a payment card; any TURN service with a user name and password is used instead.
 
 ## Design
 
@@ -47,12 +47,13 @@ The other ways considered were a mailbox in a private GitHub repository for the 
 | `passphrase` | secret | The same on both PCs. Nothing connects without it. |
 | `github-token` | secret | A GitHub fine-grained token with Issues read and write on one private repository. |
 | `repository` | text | That repository, `owner/name`. |
-| `cloudflare-key-id` | text | The Cloudflare TURN key's id. |
-| `cloudflare-token` | secret | The Cloudflare TURN key's API token. |
+| `turn-url` | text | The TURN server, for example `turn:relay1.expressturn.com:3478`. Only on the PC that connects. |
+| `turn-username` | text | Its user name. |
+| `turn-password` | secret | Its password. |
 | `shared` | text, local | The folders this PC shares, separated by `;` (Deck has no folder-list setting). Empty: it shares nothing. |
 | `allow-push` | yes/no, local | Whether the other PC may write into the shared folders. Default no. |
 
-The setup steps, written for a person, go in `modules/remote-access/README.md`: make the private repository, the GitHub token and the Cloudflare TURN key, then fill in the settings on both PCs.
+The setup steps, written for a person, go in `modules/remote-access/README.md`: make the private repository, the GitHub token and a TURN account, then fill in the settings on both PCs.
 
 ### Switching it on
 
@@ -66,9 +67,11 @@ The panel has an **Accept connections** switch, off by default, remembered acros
 - Because the offer and answer carry WebRTC's DTLS fingerprints and only someone with the passphrase can make them, the link that follows is with the right PC. GitHub sees only encrypted text.
 - The module deletes its messages once the link is up.
 
-### The relay: Cloudflare TURN
+### The relay: a TURN service
 
-Only the PC that connects needs the Cloudflare settings. Before each connection, it asks Cloudflare for short-lived relay details (`POST https://rtc.live.cloudflare.com/v1/turn/keys/{key id}/credentials/generate-ice-servers`, `Authorization: Bearer {token}`, `{"ttl": 86400}`), uses the `iceServers` it gets back, and sends them inside its encrypted offer so the other PC uses the same ones. A PC that only accepts connections needs just the passphrase, the GitHub token and the repository. The builder checks this address against Cloudflare's documentation at build time. WebRTC tries a direct link first and uses the relay only when it has to.
+Only the PC that connects needs the relay settings: a TURN address, user name and password from any TURN service. It puts them, with public STUN servers (`stun:stun.l.google.com:19302`, `stun:stun.cloudflare.com:3478`), into the `iceServers` it uses, and sends them inside its encrypted offer so the other PC uses the same ones. A PC that only accepts connections needs just the passphrase, the GitHub token and the repository. WebRTC tries a direct link first and uses the relay only when it has to.
+
+Cloudflare's TURN service needs a payment card, which was ruled out. ExpressTURN's free plan (1,000 GB a month, a fixed user name and password) is the suggested service; Metered's free Open Relay (20 GB a month) also fits. With no relay set, the module still tries a direct link.
 
 ### The link: WebView2
 
@@ -95,4 +98,4 @@ Only the PC that connects needs the Cloudflare settings. Before each connection,
 
 - How the hidden WebView2 is made inside a module's load context. Deck's `PanelBrowser` may help. If that cannot work, say so before building anything else.
 - How the panel, window and transfer list look, following Deck's other modules.
-- How the module's tests fake GitHub, Cloudflare and the other PC. The page itself is tested by running two connections on one PC.
+- How the module's tests fake GitHub and the other PC. The page itself is tested by running two connections on one PC.
