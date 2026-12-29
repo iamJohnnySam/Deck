@@ -300,7 +300,7 @@ public sealed partial class App : Application
         IDeckApp Create(InstalledApp added) => added.Manifest.Kind switch
         {
             AppKind.Window => new WindowApp(added, programs),
-            AppKind.Module => ModuleLoader.Load(added, [toolServices], ModuleLoader.Running),
+            AppKind.Module => ModuleLoader.Load(added, [toolServices, log!], ModuleLoader.Running),
             _ => new PanelApp(added, panels),
         };
 
