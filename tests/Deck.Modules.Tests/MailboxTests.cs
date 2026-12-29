@@ -14,12 +14,16 @@ public sealed class FakeHttp : HttpMessageHandler
     public List<(HttpRequestMessage Request, string Body)> Asked { get; } = [];
     public bool Offline { get; set; }
 
+    /// <summary>Called with "METHOD path" and the body before each answer is looked up, so a test can change the answers.</summary>
+    public Action<string, string>? OnRequest { get; set; }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         Asked.Add((request, request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct)));
         if (Offline)
             throw new HttpRequestException("offline");
         var key = $"{request.Method} {request.RequestUri!.PathAndQuery}";
+        OnRequest?.Invoke(key, Asked[^1].Body);
         var (status, body) = Answers.TryGetValue(key, out var answer) ? answer : (HttpStatusCode.NotFound, "{}");
         return new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
     }

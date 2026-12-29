@@ -13,7 +13,7 @@ namespace Deck.Modules.RemoteAccess;
 /// One end of a WebRTC link, run by a small page in a hidden WebView2. Messages to and from the other PC pass through it as text.
 /// Made and used on Deck's own thread.
 /// </summary>
-public sealed class Peer : IChannel, IAsyncDisposable
+public sealed class Peer : IPeer
 {
     private const string Host = "peer.deck.invalid";
 
