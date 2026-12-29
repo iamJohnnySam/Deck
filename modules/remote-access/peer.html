@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'">
+<title>Deck remote access</title>
+</head>
+<body>
+<script>
+// One WebRTC peer for Deck's remote access. It only carries text between Deck and the other PC: Deck does all file work.
+const post = message => chrome.webview.postMessage(message);
+let peer, channel, queue = Promise.resolve();
+
+const gathered = () => new Promise(done => {
+  if (peer.iceGatheringState === "complete") return done();
+  const finish = () => { if (peer.iceGatheringState === "complete") done(); };
+  peer.addEventListener("icegatheringstatechange", finish);
+  setTimeout(done, 15000);
+});
+
+const describe = async () => {
+  await gathered();
+  post({ type: "sdp", sdp: JSON.stringify(peer.localDescription) });
+};
+
+const use = next => {
+  channel = next;
+  channel.onopen = () => post({ type: "opened" });
+  channel.onclose = () => post({ type: "closed" });
+  channel.onmessage = event => post({ type: "data", data: event.data });
+  channel.bufferedAmountLowThreshold = 262144;
+};
+
+const make = iceServers => {
+  peer = new RTCPeerConnection({ iceServers });
+  peer.onconnectionstatechange = () => {
+    if (peer.connectionState === "failed" || peer.connectionState === "closed") post({ type: "closed" });
+  };
+};
+
+const roomFor = () => new Promise(done => {
+  if (channel.bufferedAmount < 1048576) return done();
+  channel.addEventListener("bufferedamountlow", () => done(), { once: true });
+});
+
+chrome.webview.addEventListener("message", async event => {
+  const message = event.data;
+  try {
+    if (message.type === "offer") {
+      make(message.iceServers);
+      use(peer.createDataChannel("deck", { ordered: true }));
+      await peer.setLocalDescription(await peer.createOffer());
+      await describe();
+    } else if (message.type === "answer") {
+      make(message.iceServers);
+      peer.ondatachannel = event => use(event.channel);
+      await peer.setRemoteDescription(JSON.parse(message.offer));
+      await peer.setLocalDescription(await peer.createAnswer());
+      await describe();
+    } else if (message.type === "accept") {
+      await peer.setRemoteDescription(JSON.parse(message.answer));
+      post({ type: "accepted" });
+    } else if (message.type === "send") {
+      queue = queue.then(async () => {
+        try {
+          await roomFor();
+          channel.send(message.data);
+          post({ type: "sent", id: message.id });
+        } catch (problem) {
+          post({ type: "sent", id: message.id, error: String(problem) });
+        }
+      });
+    } else if (message.type === "close") {
+      if (peer) peer.close();
+    }
+  } catch (problem) {
+    post({ type: "failed", error: String(problem) });
+  }
+});
+post({ type: "ready" });
+</script>
+</body>
+</html>

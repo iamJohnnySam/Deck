@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Module.props" />
+  <PropertyGroup>
+    <AssemblyName>RemoteAccess</AssemblyName>
+    <RootNamespace>Deck.Modules.RemoteAccess</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="peer.html" LogicalName="peer.html" />
+  </ItemGroup>
+</Project>

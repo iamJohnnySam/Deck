@@ -28,6 +28,13 @@
                        "type":  "module",
                        "version":  "1.0.0",
                        "deck":  "0.12.1"
+                   },
+                   {
+                       "id":  "remote-access",
+                       "name":  "Remote access",
+                       "type":  "module",
+                       "version":  "1.0.0",
+                       "deck":  "0.12.1"
                    }
                ]
 }
