@@ -13,6 +13,7 @@
     <Using Include="System.IO" />
     <Compile Include="../Deck.Core.Tests/TestSupport.cs" Link="TestSupport.cs" />
     <Compile Include="../Deck.App.Tests/Fakes.cs" Link="Fakes.cs" />
+    <Compile Include="../Deck.App.Tests/TestApplication.cs" Link="TestApplication.cs" />
     <None Include="../../modules/auto-clicker/deck.json" Link="modules/auto-clicker/deck.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../modules/mouse-mover/deck.json" Link="modules/mouse-mover/deck.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../modules/meeting-minutes/deck.json" Link="modules/meeting-minutes/deck.json" CopyToOutputDirectory="PreserveNewest" />

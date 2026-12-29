@@ -4,4 +4,7 @@
     <AssemblyName>RemoteAccess</AssemblyName>
     <RootNamespace>Deck.Modules.RemoteAccess</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="peer.html" LogicalName="peer.html" />
+  </ItemGroup>
 </Project>
