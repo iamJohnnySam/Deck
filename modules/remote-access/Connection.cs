@@ -16,9 +16,17 @@ public interface IPeer : IChannel, IAsyncDisposable
 }
 
 /// <summary>A link this PC made to another one, with what it can ask that PC for. Disposing it closes the link.</summary>
-public sealed class Outgoing(FileClient files, IPeer peer) : IAsyncDisposable
+public sealed class Outgoing : IAsyncDisposable
 {
-    public FileClient Files { get; } = files;
+    private readonly IPeer peer;
+
+    public Outgoing(FileClient files, IPeer peer)
+    {
+        (Files, this.peer) = (files, peer);
+        peer.Closed += files.Closed;
+    }
+
+    public FileClient Files { get; }
 
     public event Action? Closed
     {
@@ -74,19 +82,21 @@ public sealed class Connection(Mailbox mailbox, Envelope envelope, string name, 
         try
         {
             own ??= await mailbox.OwnIssueAsync(name, ct);
+            var failed = false;
             foreach (var (id, text) in await mailbox.ReadAsync(own.Value, lastSeen, ct))
             {
                 lastSeen = Math.Max(lastSeen, id);
                 if (incoming is null && envelope.Open(text) is { Kind: "offer" } letter)
-                    await AnswerAsync(id, letter.Body, ct);
+                    failed |= !await AnswerAsync(id, letter.Body, ct);
             }
 
-            if (incoming is null)
+            // A failed answer stays on show until the next look.
+            if (incoming is null && !failed)
                 Set(Waiting);
         }
-        catch (RemoteException e)
+        catch (Exception e) when (!(e is OperationCanceledException && ct.IsCancellationRequested))
         {
-            Set(e.Message);
+            Set(e is RemoteException ? e.Message : $"Remote access hit a problem: {e.Message}");
         }
     }
 
@@ -135,25 +145,40 @@ public sealed class Connection(Mailbox mailbox, Envelope envelope, string name, 
         }
     }
 
-    private async Task AnswerAsync(long offered, string body, CancellationToken ct)
+    /// <summary>Answers an offer; false when that failed.</summary>
+    private async Task<bool> AnswerAsync(long offered, string body, CancellationToken ct)
     {
         if (Body(body) is not { } offer || offer["from"] is null || offer["offer"] is null)
-            return;
+            return true;
         var who = (string?)offer["name"] ?? "another PC";
-        var peer = await peers(offer["iceServers"]?.ToJsonString() ?? "[]");
+        IPeer? peer = null;
         long? answered = null;
+        var adopted = false;
         try
         {
+            peer = await peers(offer["iceServers"]?.ToJsonString() ?? "[]");
             var answer = new JsonObject { ["answer"] = await peer.AnswerAsync((string)offer["offer"]!), ["ref"] = (string?)offer["ref"] };
             answered = await mailbox.PostAsync((int)offer["from"]!, envelope.Seal("answer", answer.ToJsonString()), ct);
             await peer.Opened.WaitAsync(TimeSpan.FromSeconds(60), ct);
+            adopted = true;
         }
-        catch (Exception e) when (e is RemoteException or TimeoutException or InvalidOperationException or FormatException)
+        catch (Exception e) when (!(e is OperationCanceledException && ct.IsCancellationRequested))
         {
-            await peer.DisposeAsync();
-            Set(e is RemoteException ? e.Message : $"{who} did not finish connecting.");
-            await Forget(offered);
-            return;
+            Set(e switch
+            {
+                RemoteException => e.Message,
+                TimeoutException => $"{who} did not finish connecting.",
+                _ => $"{who} could not be answered: {e.Message}",
+            });
+            if (e is not RemoteException)
+                log?.Error("Remote access could not answer a connection", e);
+            await Forget(answered is { } posted ? [offered, posted] : [offered]);
+            return false;
+        }
+        finally
+        {
+            if (!adopted && peer is not null)
+                await peer.DisposeAsync();
         }
 
         incoming = peer;
@@ -161,7 +186,8 @@ public sealed class Connection(Mailbox mailbox, Envelope envelope, string name, 
         ConnectedTo = who;
         peer.Closed += () => Closed(peer);
         Set($"Connected to {who}");
-        await Forget(offered, answered.Value);
+        await Forget(offered, answered!.Value);
+        return true;
     }
 
     private void Closed(IPeer peer)

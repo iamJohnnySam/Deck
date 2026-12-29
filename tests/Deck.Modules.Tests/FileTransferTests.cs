@@ -127,6 +127,34 @@ public sealed class FileTransferTests : IDisposable
     }
 
     [Fact]
+    public async Task A_link_that_closes_ends_a_waiting_pull_and_leaves_no_file()
+    {
+        var (near, _) = Pipe.Pair();
+        var client = new FileClient(near);
+        var pull = client.PullAsync("Docs/big.bin", temp["here/big.bin"], null, None);
+
+        await Task.Delay(100);
+        client.Closed();
+
+        Assert.Equal("The link to the other PC closed.", (await Assert.ThrowsAsync<RemoteException>(() => pull)).Message);
+        Assert.Empty(Directory.GetFiles(temp["here"]));
+        Assert.Equal("The link to the other PC closed.", (await Assert.ThrowsAsync<RemoteException>(() => client.ListAsync("", None))).Message);
+    }
+
+    [Fact]
+    public async Task A_push_never_touches_a_part_file_that_is_already_there()
+    {
+        var (client, _) = Connect(allowPush: true);
+        temp.Write("shared/Docs/new.txt.part", "keep");
+        temp.Write("here/new.txt", "new");
+
+        await Assert.ThrowsAsync<RemoteException>(() => client.PushAsync(temp["here/new.txt"], "Docs/new.txt", null, None));
+
+        Assert.Equal("keep", temp.Read("shared/Docs/new.txt.part"));
+        Assert.False(File.Exists(temp["shared/Docs/new.txt"]));
+    }
+
+    [Fact]
     public async Task A_cancelled_pull_leaves_no_file()
     {
         var (client, _) = Connect();

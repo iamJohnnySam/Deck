@@ -142,10 +142,13 @@ public sealed class RemoteWindow : Window
             link = null;
             status.Text = $"Connecting to {name}...";
             link = await connection.ConnectAsync(issue, app.IceServersJson(), closing.Token);
-            link.Closed += () => Dispatcher.InvokeAsync(() =>
+            var made = link;
+            made.Closed += () => Dispatcher.InvokeAsync(async () =>
             {
                 status.Text = $"The link to {name} closed.";
-                link = null;
+                if (link == made)
+                    link = null;
+                await made.DisposeAsync();
             });
             status.Text = $"Connected to {name}";
             await OpenAsync("");
@@ -223,6 +226,9 @@ public sealed class RemoteWindow : Window
     /// <summary>A name in the folder that nothing has, so a pull never replaces a file that is there.</summary>
     public static string FreeName(string folder, string name)
     {
+        // The name comes from the other PC, so it may only ever be a plain name inside this folder.
+        if (name is "" or "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || Path.GetFileName(name) != name || name != name.TrimEnd(' ', '.'))
+            throw new RemoteException("The other PC sent a file name that is not allowed.");
         var file = Path.Combine(folder, name);
         for (var n = 2; File.Exists(file) || File.Exists(file + ".part"); n++)
             file = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(name)} ({n}){Path.GetExtension(name)}");

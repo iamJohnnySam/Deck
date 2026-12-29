@@ -69,7 +69,8 @@ public sealed class SharedFolders
         }
 
         full = Path.GetFullPath(full);
-        return full == root || full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? full : null;
+        var inside = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
+        return full == root || full.StartsWith(inside, StringComparison.OrdinalIgnoreCase) ? full : null;
     }
 
     /// <summary>What is in a shared folder; "" lists the shared folders themselves.</summary>

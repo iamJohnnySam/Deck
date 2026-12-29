@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -78,7 +79,11 @@ public sealed class Mailbox(HttpClient http, string token, RepositoryName reposi
         }
         catch (HttpRequestException)
         {
-            throw new RemoteException("Cannot reach GitHub.");
+            throw new RemoteException("Cannot reach GitHub. Check this PC's internet connection.");
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new RemoteException("GitHub took too long to answer. Deck tries again shortly.");
         }
 
         using (response)
@@ -91,13 +96,23 @@ public sealed class Mailbox(HttpClient http, string token, RepositoryName reposi
                 {
                     HttpStatusCode.Unauthorized => "GitHub did not accept the token. Check the GitHub token in Remote access settings.",
                     HttpStatusCode.NotFound => "GitHub cannot find the repository, or the token cannot see it.",
-                    HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests => "GitHub asks Deck to wait. It tries again shortly.",
+                    HttpStatusCode.TooManyRequests => "GitHub asks Deck to wait. It tries again shortly.",
+                    HttpStatusCode.Forbidden when response.Headers.RetryAfter is not null || (response.Headers.TryGetValues("X-RateLimit-Remaining", out var left) && left.Contains("0"))
+                        => "GitHub asks Deck to wait. It tries again shortly.",
+                    HttpStatusCode.Forbidden => "The GitHub token cannot write issues in that repository. Give it Issues: Read and write.",
                     _ => $"GitHub answered {(int)response.StatusCode}. Deck tries again shortly.",
                 });
             }
 
-            var text = await response.Content.ReadAsStringAsync(ct);
-            return text.Length == 0 ? null : JsonNode.Parse(text);
+            try
+            {
+                var text = await response.Content.ReadAsStringAsync(ct);
+                return text.Length == 0 ? null : JsonNode.Parse(text);
+            }
+            catch (Exception e) when (e is System.Text.Json.JsonException or IOException or HttpRequestException || (e is TaskCanceledException && !ct.IsCancellationRequested))
+            {
+                throw new RemoteException("GitHub's answer could not be read. Deck tries again shortly.");
+            }
         }
     }
 }

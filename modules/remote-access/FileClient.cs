@@ -12,7 +12,9 @@ public sealed class FileClient
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
     private readonly IChannel channel;
     private readonly ConcurrentDictionary<long, Action<JsonObject>> waiting = new();
+    private readonly ConcurrentDictionary<long, Action<Exception>> failing = new();
     private long next;
+    private bool closed;
 
     public FileClient(IChannel channel)
     {
@@ -31,11 +33,37 @@ public sealed class FileClient
         };
     }
 
+    /// <summary>Call when the link has closed: everything still waiting fails, and so does anything asked later.</summary>
+    public void Closed()
+    {
+        closed = true;
+        foreach (var id in failing.Keys)
+        {
+            if (failing.TryRemove(id, out var fail))
+                fail(new RemoteException("The link to the other PC closed."));
+        }
+    }
+
+    /// <summary>Waits for answers to one request; a closed link fails it.</summary>
+    private void Wait(long id, Action<JsonObject> answer, Action<Exception> fail)
+    {
+        waiting[id] = answer;
+        failing[id] = fail;
+        if (closed)
+            Closed();
+    }
+
+    private void Done(long id)
+    {
+        waiting.TryRemove(id, out _);
+        failing.TryRemove(id, out _);
+    }
+
     public async Task<IReadOnlyList<Entry>> ListAsync(string path, CancellationToken ct)
     {
         var id = Interlocked.Increment(ref next);
         var done = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
-        waiting[id] = done.SetResult;
+        Wait(id, a => done.TrySetResult(a), e => done.TrySetException(e));
         try
         {
             await Send(id, "list", path);
@@ -45,7 +73,7 @@ public sealed class FileClient
         }
         finally
         {
-            waiting.TryRemove(id, out _);
+            Done(id);
         }
     }
 
@@ -61,7 +89,7 @@ public sealed class FileClient
         var stream = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long size = -1;
-        waiting[id] = answer =>
+        Wait(id, answer =>
         {
             try
             {
@@ -89,7 +117,7 @@ public sealed class FileClient
             {
                 done.TrySetException(e is FormatException ? new RemoteException("The file arrived damaged.") : e);
             }
-        };
+        }, e => done.TrySetException(e));
 
         var finished = false;
         try
@@ -112,7 +140,7 @@ public sealed class FileClient
         }
         finally
         {
-            waiting.TryRemove(id, out _);
+            Done(id);
             await stream.DisposeAsync();
             if (finished)
                 File.Move(part, toFile, overwrite: false);
@@ -128,7 +156,7 @@ public sealed class FileClient
         var id = Interlocked.Increment(ref next);
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        waiting[id] = answer =>
+        Wait(id, answer =>
         {
             if (answer["error"] is { } error)
             {
@@ -139,7 +167,11 @@ public sealed class FileClient
                 ready.TrySetResult();
             else if (answer["done"] is not null)
                 done.TrySetResult();
-        };
+        }, e =>
+        {
+            ready.TrySetException(e);
+            done.TrySetException(e);
+        });
 
         try
         {
@@ -167,7 +199,7 @@ public sealed class FileClient
         }
         finally
         {
-            waiting.TryRemove(id, out _);
+            Done(id);
         }
     }
 

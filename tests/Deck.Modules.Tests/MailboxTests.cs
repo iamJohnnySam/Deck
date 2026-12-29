@@ -13,6 +13,8 @@ public sealed class FakeHttp : HttpMessageHandler
     public Dictionary<string, (HttpStatusCode Status, string Body)> Answers { get; } = [];
     public List<(HttpRequestMessage Request, string Body)> Asked { get; } = [];
     public bool Offline { get; set; }
+    public Exception? Throw { get; set; }
+    public Dictionary<string, (string Name, string Value)> Headers { get; } = [];
 
     /// <summary>Called with "METHOD path" and the body before each answer is looked up, so a test can change the answers.</summary>
     public Action<string, string>? OnRequest { get; set; }
@@ -22,10 +24,15 @@ public sealed class FakeHttp : HttpMessageHandler
         Asked.Add((request, request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct)));
         if (Offline)
             throw new HttpRequestException("offline");
+        if (Throw is not null)
+            throw Throw;
         var key = $"{request.Method} {request.RequestUri!.PathAndQuery}";
         OnRequest?.Invoke(key, Asked[^1].Body);
         var (status, body) = Answers.TryGetValue(key, out var answer) ? answer : (HttpStatusCode.NotFound, "{}");
-        return new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        var response = new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        if (Headers.TryGetValue(key, out var header))
+            response.Headers.Add(header.Name, header.Value);
+        return response;
     }
 }
 
@@ -107,7 +114,7 @@ public class MailboxTests
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "GitHub did not accept the token. Check the GitHub token in Remote access settings.")]
     [InlineData(HttpStatusCode.NotFound, "GitHub cannot find the repository, or the token cannot see it.")]
-    [InlineData(HttpStatusCode.Forbidden, "GitHub asks Deck to wait. It tries again shortly.")]
+    [InlineData(HttpStatusCode.Forbidden, "The GitHub token cannot write issues in that repository. Give it Issues: Read and write.")]
     [InlineData(HttpStatusCode.TooManyRequests, "GitHub asks Deck to wait. It tries again shortly.")]
     public async Task GitHub_refusals_say_what_to_check(HttpStatusCode status, string message)
     {
@@ -119,11 +126,38 @@ public class MailboxTests
         Assert.DoesNotContain(Token, problem.Message);
     }
 
+    [Theory]
+    [InlineData("X-RateLimit-Remaining", "0")]
+    [InlineData("Retry-After", "60")]
+    public async Task A_403_that_is_a_rate_limit_asks_to_wait(string header, string value)
+    {
+        http.Answers[Issues] = (HttpStatusCode.Forbidden, "{}");
+        http.Headers[Issues] = (header, value);
+
+        Assert.Equal("GitHub asks Deck to wait. It tries again shortly.", (await Assert.ThrowsAsync<RemoteException>(() => Box().PcsAsync(None))).Message);
+    }
+
+    [Fact]
+    public async Task A_slow_GitHub_is_a_problem_to_show_not_a_cancel()
+    {
+        http.Throw = new TaskCanceledException("timeout");
+
+        Assert.Equal("GitHub took too long to answer. Deck tries again shortly.", (await Assert.ThrowsAsync<RemoteException>(() => Box().PcsAsync(None))).Message);
+    }
+
+    [Fact]
+    public async Task An_answer_that_is_not_json_is_a_problem_to_show()
+    {
+        http.Answers[Issues] = (HttpStatusCode.OK, "<html>Sign in to the network</html>");
+
+        Assert.Equal("GitHub's answer could not be read. Deck tries again shortly.", (await Assert.ThrowsAsync<RemoteException>(() => Box().PcsAsync(None))).Message);
+    }
+
     [Fact]
     public async Task Without_a_network_it_says_so()
     {
         http.Offline = true;
 
-        Assert.Equal("Cannot reach GitHub.", (await Assert.ThrowsAsync<RemoteException>(() => Box().PcsAsync(None))).Message);
+        Assert.Equal("Cannot reach GitHub. Check this PC's internet connection.", (await Assert.ThrowsAsync<RemoteException>(() => Box().PcsAsync(None))).Message);
     }
 }

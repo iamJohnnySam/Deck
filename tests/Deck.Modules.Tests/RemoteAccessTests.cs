@@ -47,4 +47,16 @@ public sealed class RemoteAccessTests : IDisposable
         Assert.Equal(Path.Combine(folder["down"], "report (3).pdf"), RemoteWindow.FreeName(folder["down"], "report.pdf"));
         Assert.Equal(Path.Combine(folder["down"], "new.txt"), RemoteWindow.FreeName(folder["down"], "new.txt"));
     }
+
+    [Theory]
+    [InlineData("C:\\evil\\Startup\\a.cmd")]
+    [InlineData("..\\a.txt")]
+    [InlineData("../a.txt")]
+    [InlineData("sub\\a.txt")]
+    [InlineData("a.txt:hidden")]
+    [InlineData("..")]
+    [InlineData(".")]
+    [InlineData("")]
+    public void A_name_from_the_other_PC_cannot_leave_the_folder(string name) =>
+        Assert.Equal("The other PC sent a file name that is not allowed.", Assert.Throws<RemoteException>(() => RemoteWindow.FreeName(folder["down"], name)).Message);
 }

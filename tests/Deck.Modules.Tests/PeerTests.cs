@@ -36,6 +36,21 @@ public sealed class PeerTests : IDisposable
         Assert.Equal(("ping", "pong"), talk.GetAwaiter().GetResult());
     });
 
+    [Fact]
+    public void A_closed_peer_removes_its_browser_folder() => TestApplication.Run(_ =>
+    {
+        var run = StartAndClose();
+        Assert.True(TestApplication.WaitUntil(() => run.IsCompleted, 40), "The peer did not start and close in 40 seconds.");
+        run.GetAwaiter().GetResult();
+        Assert.True(TestApplication.WaitUntil(() => !Directory.Exists(folder["solo"]), 15), "The browser folder is still there.");
+    });
+
+    private async Task StartAndClose()
+    {
+        var peer = await Peer.StartAsync(folder["solo"], "[]");
+        await peer.DisposeAsync();
+    }
+
     private async Task<(string, string)> Talk()
     {
         await using var near = await Peer.StartAsync(folder["near"], "[]");

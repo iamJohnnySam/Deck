@@ -32,6 +32,7 @@ public sealed class ConnectionTests : IDisposable
         public string IceServers { get; } = iceServers;
         public List<string> Calls { get; } = [];
         public TaskCompletionSource Open { get; } = new();
+        public bool OpensAtOnce { get; init; } = true;
         public bool Disposed { get; private set; }
 
         public Task Opened => Open.Task;
@@ -48,12 +49,18 @@ public sealed class ConnectionTests : IDisposable
 
     private Envelope Box(string passphrase = "correct horse") => new(passphrase, "someone/pcs", clock);
 
+    private bool peersOpen = true;
+    private Exception? peerProblem;
+
     private Connection Make(string name, string passphrase = "correct horse") =>
         new(new Mailbox(new HttpClient(http), "token", new RepositoryName("someone", "pcs")), Box(passphrase), name,
             ice =>
             {
+                if (peerProblem is not null)
+                    throw peerProblem;
                 var peer = new FakePeer(ice);
-                peer.Open.SetResult();
+                if (peersOpen)
+                    peer.Open.SetResult();
                 peers.Add(peer);
                 return Task.FromResult<IPeer>(peer);
             },
@@ -173,6 +180,45 @@ public sealed class ConnectionTests : IDisposable
 
         Assert.DoesNotContain("accept old", Assert.Single(peers).Calls);
         Assert.True(peers[0].Disposed);
+    }
+
+    [Fact]
+    public async Task A_GitHub_timeout_shows_in_status_and_polling_goes_on()
+    {
+        http.Throw = new TaskCanceledException("timeout");
+        var work = Make("Work");
+
+        await work.PollOnceAsync(None);
+        Assert.Equal("GitHub took too long to answer. Deck tries again shortly.", work.Status);
+
+        await work.PollOnceAsync(None);
+        Assert.Equal(2, http.Asked.Count);
+    }
+
+    [Fact]
+    public async Task A_browser_that_cannot_start_shows_in_status_and_polling_goes_on()
+    {
+        http.Answers["GET /repos/someone/pcs/issues/7/comments?per_page=100&page=1"] = (HttpStatusCode.OK, Comments((100, Offer())));
+        peerProblem = new InvalidOperationException("WebView2 is missing");
+        var work = Make("Work");
+
+        await work.PollOnceAsync(None);
+
+        Assert.Equal("Home could not be answered: WebView2 is missing", work.Status);
+        Assert.Null(work.ConnectedTo);
+    }
+
+    [Fact]
+    public async Task Stopping_while_an_answer_waits_closes_its_link()
+    {
+        http.Answers["GET /repos/someone/pcs/issues/7/comments?per_page=100&page=1"] = (HttpStatusCode.OK, Comments((100, Offer())));
+        http.Answers["POST /repos/someone/pcs/issues/3/comments"] = (HttpStatusCode.Created, """{"id":200}""");
+        peersOpen = false;
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Make("Work").PollOnceAsync(stop.Token));
+
+        Assert.True(Assert.Single(peers).Disposed);
     }
 
     [Fact]

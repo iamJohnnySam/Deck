@@ -18,6 +18,8 @@ public sealed class Peer : IPeer
     private const string Host = "peer.deck.invalid";
 
     private readonly Window window;
+    private readonly CoreWebView2Environment environment;
+    private readonly string folder;
     private readonly CoreWebView2Controller controller;
     private readonly Dispatcher dispatcher;
     private readonly string iceServers;
@@ -28,9 +30,9 @@ public sealed class Peer : IPeer
     private long next;
     private bool closed;
 
-    private Peer(Window window, CoreWebView2Controller controller, string iceServers)
+    private Peer(Window window, CoreWebView2Environment environment, string folder, CoreWebView2Controller controller, string iceServers)
     {
-        (this.window, this.controller, this.iceServers, dispatcher) = (window, controller, iceServers, window.Dispatcher);
+        (this.window, this.environment, this.folder, this.controller, this.iceServers, dispatcher) = (window, environment, folder, controller, iceServers, window.Dispatcher);
         controller.CoreWebView2.WebMessageReceived += (_, e) => OnMessage(JsonNode.Parse(e.WebMessageAsJson)!.AsObject());
     }
 
@@ -50,27 +52,37 @@ public sealed class Peer : IPeer
 
         var window = new Window { Width = 0, Height = 0, WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false, Title = "Deck remote access" };
         var handle = new WindowInteropHelper(window).EnsureHandle();
-        var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(browserFolder, "browser"));
-        var controller = await environment.CreateCoreWebView2ControllerAsync(handle);
-        controller.IsVisible = false;
-        var web = controller.CoreWebView2;
-        web.Settings.AreDevToolsEnabled = false;
-        web.Settings.AreDefaultContextMenusEnabled = false;
-        web.SetVirtualHostNameToFolderMapping(Host, page, CoreWebView2HostResourceAccessKind.Deny);
-
-        var peer = new Peer(window, controller, iceServersJson);
-        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        void Ready(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+        CoreWebView2Environment? environment = null;
+        CoreWebView2Controller? controller = null;
+        try
         {
-            if (e.WebMessageAsJson.Contains("\"ready\"", StringComparison.Ordinal))
-                ready.TrySetResult();
-        }
+            environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(browserFolder, "browser"));
+            controller = await environment.CreateCoreWebView2ControllerAsync(handle);
+            controller.IsVisible = false;
+            var web = controller.CoreWebView2;
+            web.Settings.AreDevToolsEnabled = false;
+            web.Settings.AreDefaultContextMenusEnabled = false;
+            web.SetVirtualHostNameToFolderMapping(Host, page, CoreWebView2HostResourceAccessKind.Deny);
 
-        web.WebMessageReceived += Ready;
-        web.Navigate($"https://{Host}/peer.html");
-        await ready.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        web.WebMessageReceived -= Ready;
-        return peer;
+            var peer = new Peer(window, environment, browserFolder, controller, iceServersJson);
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Ready(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+            {
+                if (e.WebMessageAsJson.Contains("\"ready\"", StringComparison.Ordinal))
+                    ready.TrySetResult();
+            }
+
+            web.WebMessageReceived += Ready;
+            web.Navigate($"https://{Host}/peer.html");
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            web.WebMessageReceived -= Ready;
+            return peer;
+        }
+        catch
+        {
+            await Shut(window, environment, controller, browserFolder);
+            throw;
+        }
     }
 
     /// <summary>This end's offer, with every way to reach it.</summary>
@@ -158,13 +170,36 @@ public sealed class Peer : IPeer
 
     public async ValueTask DisposeAsync()
     {
-        await dispatcher.InvokeAsync(() =>
+        await await dispatcher.InvokeAsync(async () =>
         {
             if (!closed)
                 Post(new JsonObject { ["type"] = "close" });
             Close();
-            controller.Close();
-            window.Close();
+            await Shut(window, environment, controller, folder);
         });
+    }
+
+    /// <summary>Closes the hidden browser, then, once it has let go of its files, removes its folder.</summary>
+    private static async Task Shut(Window window, CoreWebView2Environment? environment, CoreWebView2Controller? controller, string folder)
+    {
+        var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (environment is not null)
+            environment.BrowserProcessExited += (_, _) => exited.TrySetResult();
+        else
+            exited.TrySetResult();
+        controller?.Close();
+        window.Close();
+        await Task.WhenAny(exited.Task, Task.Delay(TimeSpan.FromSeconds(10)));
+        for (var tries = 0; tries < 10 && Directory.Exists(folder); tries++)
+        {
+            try
+            {
+                Directory.Delete(folder, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(300);
+            }
+        }
     }
 }

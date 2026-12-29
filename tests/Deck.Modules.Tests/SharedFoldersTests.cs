@@ -116,5 +116,16 @@ public sealed class SharedFoldersTests : IDisposable
     }
 
     [Fact]
+    public void A_whole_drive_can_be_shared()
+    {
+        var file = Full("a/Docs/plans/a.pdf");
+        var root = Path.GetPathRoot(file)!;
+        var shared = SharedFolders.Parse(root);
+        var top = Assert.Single(shared.Tops);
+
+        Assert.Equal(file, shared.Resolve(top + "/" + file[root.Length..].Replace('\\', '/')));
+    }
+
+    [Fact]
     public void A_missing_folder_is_left_out() => Assert.Equal(["Docs"], Share("a/Docs", "missing").Tops);
 }

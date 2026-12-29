@@ -84,7 +84,14 @@ public sealed class FileServer : IDisposable
                         break;
                     }
 
-                    receiving[id] = new Upload(target, new FileStream(target + ".part", FileMode.Create, FileAccess.Write, FileShare.None), (long)request["size"]!);
+                    // The part file is checked like any other path, and never replaces anything that is there.
+                    if (folders.Resolve(path + ".part") is null || File.Exists(target + ".part") || Directory.Exists(target + ".part"))
+                    {
+                        Answer(id, new JsonObject { ["error"] = "A file with that name is already there." });
+                        break;
+                    }
+
+                    receiving[id] = new Upload(target, new FileStream(target + ".part", FileMode.CreateNew, FileAccess.Write, FileShare.None), (long)request["size"]!);
                     Answer(id, new JsonObject { ["ready"] = true });
                     break;
                 case "put":
