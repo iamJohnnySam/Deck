@@ -1,0 +1,9 @@
+{
+  "manifestVersion": 1,
+  "id": "ssh",
+  "name": "SSH",
+  "version": "1.0.0",
+  "author": "iamJohnnySam",
+  "type": "module",
+  "entry": "Ssh.dll"
+}

@@ -21,5 +21,6 @@
     <ProjectReference Include="../../modules/auto-clicker/AutoClicker.csproj" />
     <ProjectReference Include="../../modules/mouse-mover/MouseMover.csproj" />
     <ProjectReference Include="../../modules/meeting-minutes/MeetingMinutes.csproj" />
+    <ProjectReference Include="../../modules/ssh/Ssh.csproj" />
   </ItemGroup>
 </Project>
