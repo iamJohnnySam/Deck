@@ -68,7 +68,7 @@ The panel has an **Accept connections** switch, off by default, remembered acros
 
 ### The relay: Cloudflare TURN
 
-Before each connection, the module asks Cloudflare for short-lived relay details (`POST https://rtc.live.cloudflare.com/v1/turn/keys/{key id}/credentials/generate-ice-servers`, `Authorization: Bearer {token}`, `{"ttl": 86400}`), and passes the `iceServers` it gets back to WebRTC. The builder checks this address against Cloudflare's documentation at build time. WebRTC tries a direct link first and uses the relay only when it has to.
+Only the PC that connects needs the Cloudflare settings. Before each connection, it asks Cloudflare for short-lived relay details (`POST https://rtc.live.cloudflare.com/v1/turn/keys/{key id}/credentials/generate-ice-servers`, `Authorization: Bearer {token}`, `{"ttl": 86400}`), uses the `iceServers` it gets back, and sends them inside its encrypted offer so the other PC uses the same ones. A PC that only accepts connections needs just the passphrase, the GitHub token and the repository. The builder checks this address against Cloudflare's documentation at build time. WebRTC tries a direct link first and uses the relay only when it has to.
 
 ### The link: WebView2
 
