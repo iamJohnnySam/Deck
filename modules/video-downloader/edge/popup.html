@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download with Deck</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { width: 340px; margin: 0; padding: 12px; font: 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+    h1 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+    ul { margin: 0; padding: 0; list-style: none; max-height: 360px; overflow-y: auto; }
+    button { display: block; width: 100%; margin: 0 0 4px; padding: 8px 10px; border: 1px solid transparent; border-radius: 6px;
+      background: color-mix(in srgb, CanvasText 7%, Canvas); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    button:hover { background: color-mix(in srgb, CanvasText 13%, Canvas); }
+    button:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+    button:disabled { opacity: .6; cursor: default; }
+    span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .about { font-size: 12px; opacity: .75; }
+    #said { min-height: 1.4em; margin: 8px 0 0; }
+  </style>
+</head>
+<body>
+  <h1>Videos on this page</h1>
+  <ul id="videos"></ul>
+  <label title="Keeps no record of the download in Deck"><input type="checkbox" id="private"> Incognito</label>
+  <p id="said" role="status"></p>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

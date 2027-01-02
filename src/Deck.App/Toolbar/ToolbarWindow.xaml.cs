@@ -97,7 +97,12 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
     public event Action<bool>? MenuOpenChanged;
     public event Action? EscapePressed;
 
-    public bool HasActiveInput => IsActive && Keyboard.FocusedElement is TextBoxBase;
+    /// <summary>
+    /// Whether what is typed comes here. IsActive alone can stay true when the bar never came to the front, as when it opens while the PC is locked.
+    /// </summary>
+    private bool HasKeyboard => IsActive && NativeMethods.GetForegroundWindow() == handle;
+
+    public bool HasActiveInput => HasKeyboard && Keyboard.FocusedElement is TextBoxBase;
 
     /// <summary>
     /// Whether a point belongs to the open toolbar: the whole length of its edge, up to the monitor's own edge, and the open panel.
@@ -435,7 +440,7 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
     /// </summary>
     private nint OnMessage(nint window, int message, nint wParam, nint lParam, ref bool handled)
     {
-        if (message != NativeMethods.WmMouseActivate || IsActive)
+        if (message != NativeMethods.WmMouseActivate || HasKeyboard)
             return 0;
         SetStyle(NativeMethods.WsExNoActivate, false);
         handled = true;
@@ -444,7 +449,7 @@ public sealed partial class ToolbarWindow : Window, IToolbarSurface
 
     private void TakeFocus()
     {
-        if (IsActive)
+        if (HasKeyboard)
             return;
         SetStyle(NativeMethods.WsExNoActivate, false);
         Activate();

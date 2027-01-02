@@ -34,8 +34,11 @@ public sealed class ToolbarWindowTests
         Assert.True(TestApplication.WaitUntil(() => !window.IsVisible));
     });
 
-    [Fact]
-    public void A_click_lets_the_bar_take_the_keyboard() => TestApplication.Run(application =>
+    /// <param name="saysItIsActive">The bar can be told that it is active without coming to the front, as when it opens while the PC is locked.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_click_lets_the_bar_take_the_keyboard(bool saysItIsActive) => TestApplication.Run(application =>
     {
         using var folder = new TempFolder();
         var store = new JsonFileStore(folder.Path, new ManualClock());
@@ -45,6 +48,14 @@ public sealed class ToolbarWindowTests
         var window = new ToolbarWindow(new(new AppCatalog([new FakeApp("clock")], machine), new(store, store), machine, new ItemLauncher(), new FakeWindows()), appearance);
         ((IToolbarSurface)window).Show(Away, Side.Right, takeFocus: false);
         var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        if (saysItIsActive)
+        {
+            const int wmActivate = 0x0006;
+            NativeMethods.SendMessage(handle, wmActivate, 1, 0);
+            Assert.True(window.IsActive);
+        }
+
+        Assert.NotEqual(handle, NativeMethods.GetForegroundWindow());
         Assert.NotEqual(0, NativeMethods.GetWindowLong(handle, NativeMethods.GwlExStyle) & NativeMethods.WsExNoActivate);
 
         // Windows asks whether a left click may activate the bar. Only a yes now lets what is typed next reach the panel.
