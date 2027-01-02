@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Module.props" />
+  <PropertyGroup>
+    <AssemblyName>Ssh</AssemblyName>
+    <RootNamespace>Deck.Modules.Ssh</RootNamespace>
+  </PropertyGroup>
+</Project>

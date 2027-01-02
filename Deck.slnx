@@ -9,6 +9,7 @@
     <Project Path="modules/video-downloader/VideoDownloader.csproj" />
     <Project Path="modules/meeting-minutes/MeetingMinutes.csproj" />
     <Project Path="modules/remote-access/RemoteAccess.csproj" />
+    <Project Path="modules/ssh/Ssh.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Deck.App.Tests/Deck.App.Tests.csproj" />

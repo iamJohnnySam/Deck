@@ -26,5 +26,6 @@
     <ProjectReference Include="../../modules/meeting-minutes/MeetingMinutes.csproj" />
     <ProjectReference Include="../../modules/video-downloader/VideoDownloader.csproj" />
     <ProjectReference Include="../../modules/remote-access/RemoteAccess.csproj" />
+    <ProjectReference Include="../../modules/ssh/Ssh.csproj" />
   </ItemGroup>
 </Project>
