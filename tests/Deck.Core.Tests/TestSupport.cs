@@ -15,7 +15,7 @@ public sealed class TempFolder : IDisposable
     public string Read(string relative) => File.ReadAllText(this[relative]);
     public bool Has(string relative) => File.Exists(this[relative]);
 
-    /// <summary>What a test started may still be closing a file when the test ends, so this tries for a while.</summary>
+    /// <summary>What a test started may still be closing a file when the test ends, so this tries for up to 15 seconds: a busy build machine can need more than 2.</summary>
     public void Dispose()
     {
         for (var tries = 1; ; tries++)
@@ -25,7 +25,7 @@ public sealed class TempFolder : IDisposable
                 Directory.Delete(Path, true);
                 return;
             }
-            catch (Exception e) when (tries < 40 && e is (IOException or UnauthorizedAccessException))
+            catch (Exception e) when (tries < 300 && e is (IOException or UnauthorizedAccessException))
             {
                 Thread.Sleep(50);
             }
