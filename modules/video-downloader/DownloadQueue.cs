@@ -32,14 +32,20 @@ public sealed class DownloadQueue(IVideoTool tool, Func<Helpers> helpers, string
     /// <summary>Raised when an incognito download was saved and has left the list.</summary>
     public event Action? SavedPrivately;
 
+    /// <summary>Raised when yt-dlp could not get a page's video, but a browser that plays the page may.</summary>
+    public event Action<DownloadItem>? NeedsBrowser;
+
     public bool IsBusy => Items.Any(i => i.IsActive);
 
     /// <summary>Raised when an item was added, removed or went on to something else.</summary>
     public event Action? Changed;
 
-    public DownloadItem Add(VideoSource source, string quality, string folder)
+    /// <param name="whole">All of a playlist or one video, or null to look first.</param>
+    /// <param name="count">How many videos a whole playlist has.</param>
+    public DownloadItem Add(VideoSource source, string quality, string folder, bool? whole = null, int count = 1)
     {
-        var item = new DownloadItem(source, quality, folder, this);
+        var item = new DownloadItem(source, quality, folder, this) { Count = count };
+        item.Whole ??= whole;
         Items.Insert(0, item);
         foreach (var old in Items.Skip(MostKept).Where(i => i.CanRemove).ToList())
             Remove(old);
@@ -86,6 +92,7 @@ public sealed class DownloadQueue(IVideoTool tool, Func<Helpers> helpers, string
         var cancel = running.Token;
         List<string> said = [];
         item.Error = "";
+        var needsBrowser = false;
         try
         {
             Move(item, item.Whole is null ? DownloadState.Looking : DownloadState.Waiting, item.Whole is null ? "Looking for the video" : "Waiting");
@@ -120,6 +127,7 @@ public sealed class DownloadQueue(IVideoTool tool, Func<Helpers> helpers, string
             // The unfinished file stays, so that Retry goes on from there. It has the title in its name, so an incognito one goes.
             if (item.IsPrivate)
                 ClearWork(item);
+            needsBrowser = item.Whole is null && item.Source.IsPage && YtDlpOutput.MayBeDetected(e.Message);
             item.Error = Report(item, said, e);
             Move(item, DownloadState.Failed, e is DownloadException ? e.Message : $"It could not be downloaded. ({e.Message})");
         }
@@ -127,6 +135,9 @@ public sealed class DownloadQueue(IVideoTool tool, Func<Helpers> helpers, string
         {
             item.Running = null;
         }
+
+        if (needsBrowser)
+            NeedsBrowser?.Invoke(item);
     }
 
     /// <summary>What to send to whoever can fix it: the address, and the end of what yt-dlp said.</summary>
@@ -153,12 +164,12 @@ public sealed class DownloadQueue(IVideoTool tool, Func<Helpers> helpers, string
         var code = await tool.RunAsync(YtDlpArguments.Probe(item.Source, helpers()), line => answer = line.StartsWith('{') ? line : answer,
             line => problem = Hear(said, line) ?? problem, cancel);
         if (code != 0 || answer.Length == 0)
-            throw new DownloadException(problem ?? "No video was found on this page.");
+            throw new DownloadException(problem ?? YtDlpOutput.NoVideo);
         var found = VideoProbe.Read(answer);
         if (found.Title.Length > 0 && item.Source.Name is null)
             item.Title = found.Title;
         if (found.Count == 0)
-            throw new DownloadException("No video was found on this page.");
+            throw new DownloadException(YtDlpOutput.NoVideo);
         item.Count = found.Count;
         if (!found.IsPlaylist)
         {

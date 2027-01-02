@@ -30,7 +30,7 @@
         </TextBox>
         <DockPanel Margin="0,8,0,0">
             <Button DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" Margin="8,0,0,0" Content="Download" Command="{Binding DownloadLinkCommand}" />
-            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Detect" ToolTip="Plays the page out of sight to find its videos and their qualities" Command="{Binding DetectCommand}" />
+            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Detect" ToolTip="Finds the videos behind a page or a playlist, to choose from" Command="{Binding DetectCommand}" />
             <ComboBox ItemsSource="{Binding Qualities}" SelectedItem="{Binding Quality}" AutomationProperties.Name="Quality" />
         </DockPanel>
         <CheckBox Margin="0,8,0,0" Content="Incognito" IsChecked="{Binding IsIncognito}" ToolTip="Keeps no record of the download in Deck. The video itself stays where you save it." />
@@ -51,9 +51,11 @@
         <StackPanel Margin="0,0,0,12" Visibility="{Binding HasFound, Converter={StaticResource ShowWhen}}">
             <ComboBox ItemsSource="{Binding Found}" SelectedItem="{Binding Selected}" DisplayMemberPath="Label" AutomationProperties.Name="Detected video" />
             <ComboBox Margin="0,8,0,0" ItemsSource="{Binding Selected.Qualities}" SelectedItem="{Binding Quality}" DisplayMemberPath="Label" AutomationProperties.Name="Detected quality" />
-            <TextBlock Style="{DynamicResource Label}" Margin="0,8,0,4" Text="File name" />
-            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="File name" />
-            <Button Style="{DynamicResource AccentButtonStyle}" HorizontalAlignment="Left" Margin="0,8,0,0" Content="Save this video"
+            <StackPanel Visibility="{Binding HasName, Converter={StaticResource ShowWhen}}">
+                <TextBlock Style="{DynamicResource Label}" Margin="0,8,0,4" Text="File name" />
+                <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="File name" />
+            </StackPanel>
+            <Button Style="{DynamicResource AccentButtonStyle}" HorizontalAlignment="Left" Margin="0,8,0,0" Content="Save"
                     Command="{Binding DataContext.DownloadFoundCommand, RelativeSource={RelativeSource AncestorType=DockPanel}}" />
         </StackPanel>
         <Expander Margin="0,0,0,16" Header="Log" Visibility="{Binding HasLog, Converter={StaticResource ShowWhen}}">

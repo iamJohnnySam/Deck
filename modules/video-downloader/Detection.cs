@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -9,15 +10,19 @@ namespace Deck.Modules.VideoDownloader;
 /// <param name="Name">What is asked for, such as 720p.</param>
 public sealed record FoundQuality(string Name, string Label);
 
-/// <summary>A video that was detected, ready to be saved.</summary>
-public sealed record FoundVideo(VideoSource Source, string Label, IReadOnlyList<FoundQuality> Qualities);
+/// <summary>A video that was detected, or a whole playlist, ready to be saved.</summary>
+/// <param name="Count">How many videos a whole playlist has.</param>
+public sealed record FoundVideo(VideoSource Source, string Label, IReadOnlyList<FoundQuality> Qualities, bool IsWhole = false, int Count = 1);
 
 /// <summary>Finds the videos behind an address and the qualities each one has, before anything is downloaded. Nothing here is written to disk.</summary>
 /// <param name="work">A folder for a cookies file while yt-dlp runs.</param>
-public sealed partial class Detection(IStreamBrowser browser, IVideoTool tool, Func<Helpers> helpers, string work) : ObservableObject
+/// <param name="choices">What to offer for a playlist, as its videos are not looked at one by one.</param>
+/// <param name="preferred">The one of those that is chosen at first.</param>
+public sealed partial class Detection(IStreamBrowser browser, IVideoTool tool, Func<Helpers> helpers, string work, IReadOnlyList<string> choices, Func<string> preferred) : ObservableObject
 {
     private const int MostVideos = 8;
     private const int MostLog = 200;
+    private readonly IReadOnlyList<FoundQuality> upTo = [.. choices.Select(c => new FoundQuality(c, c.EndsWith('p') ? $"Up to {c}" : c))];
     private CancellationTokenSource? running;
 
     public ObservableCollection<FoundVideo> Found { get; } = [];
@@ -38,7 +43,11 @@ public sealed partial class Detection(IStreamBrowser browser, IVideoTool tool, F
 
     public bool HasLog => Log.Length > 0;
 
+    /// <summary>A playlist's videos are named after their own titles.</summary>
+    public bool HasName => Selected?.IsWhole == false;
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasName))]
     public partial FoundVideo? Selected { get; set; }
 
     [ObservableProperty]
@@ -50,7 +59,7 @@ public sealed partial class Detection(IStreamBrowser browser, IVideoTool tool, F
 
     partial void OnSelectedChanged(FoundVideo? value)
     {
-        Quality = value?.Qualities[0];
+        Quality = value?.Qualities.FirstOrDefault(q => q.Name == preferred() && ReferenceEquals(value.Qualities, upTo)) ?? value?.Qualities[0];
         Name = value?.Source.Title ?? "";
     }
 
@@ -74,14 +83,21 @@ public sealed partial class Detection(IStreamBrowser browser, IVideoTool tool, F
                 // A page is only worth offering when yt-dlp can read it; a stream was seen playing.
                 if (json is null && !source.IsStream)
                     continue;
+                if (json is not null && !source.IsStream && VideoProbe.Read(json) is { IsPlaylist: true } list)
+                {
+                    AddPlaylist(source, list, VideoProbe.Entries(json));
+                    continue;
+                }
+
                 var title = source.Title ?? (json is null ? "" : VideoProbe.Read(json).Title);
                 Found.Add(new(source with { Title = title }, Label(source, title, Found.Count + 1), source.IsSound ? [Sound] : [.. Qualities(json), Sound]));
             }
 
             HasFound = Found.Count > 0;
-            Selected = Found.FirstOrDefault();
+            Selected = Found.FirstOrDefault(f => !f.IsWhole && VideoProbe.NamesOneVideo(link) && IsNamedBy(link, f)) ?? Found.FirstOrDefault();
             Status = Found.Count switch
             {
+                > 0 when Found[0].IsWhole => $"Found a playlist of {Amount(Found[0].Count)}. Choose all of it, or one video.",
                 0 when problem is null || problem.StartsWith("No video", StringComparison.Ordinal) => "No video was found. If the page needs a click to play, detect again and choose Show the page.",
                 0 => problem,
                 1 => "Found 1 video",
@@ -105,8 +121,8 @@ public sealed partial class Detection(IStreamBrowser browser, IVideoTool tool, F
     }
 
     /// <summary>The chosen video under the chosen name, or null when there is none.</summary>
-    public (VideoSource Source, string Quality)? Chosen =>
-        Selected is { } video && Quality is { } quality ? (video.Source with { Name = Name.Trim() is { Length: > 0 } name ? name : null }, quality.Name) : null;
+    public (VideoSource Source, string Quality, FoundVideo Video)? Chosen =>
+        Selected is { } video && Quality is { } quality ? (video.Source with { Name = !video.IsWhole && Name.Trim() is { Length: > 0 } name ? name : null }, quality.Name, video) : null;
 
     public void Clear()
     {
@@ -206,6 +222,21 @@ public sealed partial class Detection(IStreamBrowser browser, IVideoTool tool, F
         File.WriteAllText(file, source.Cookies);
         return file;
     }
+
+    private void AddPlaylist(VideoSource source, VideoProbe list, IReadOnlyList<PlaylistVideo> videos)
+    {
+        Found.Add(new(source with { Title = list.Title }, $"Whole playlist: {list.Title} ({Amount(list.Count)})", upTo, true, list.Count));
+        foreach (var video in videos)
+            Found.Add(new(new(video.Link, Title: video.Title, IsPrivate: source.IsPrivate), $"{Found.Count}. {video.Title}", upTo));
+    }
+
+    private static string Amount(int count) => count >= YtDlpArguments.MostCounted ? $"{count} videos or more" : $"{count} videos";
+
+    /// <summary>True for the video that was open when the link of a playlist was copied.</summary>
+    private static bool IsNamedBy(string link, FoundVideo found) => VideoId().Match(found.Source.Link) is { Success: true } own && VideoId().Match(link) is { Success: true } asked && own.Groups[1].Value == asked.Groups[1].Value;
+
+    [GeneratedRegex(@"(?:[?&]v=|youtu\.be/|/shorts/)([\w-]+)")]
+    private static partial Regex VideoId();
 
     private static FoundQuality Sound => new(YtDlpArguments.SoundOnly, YtDlpArguments.SoundOnly);
 

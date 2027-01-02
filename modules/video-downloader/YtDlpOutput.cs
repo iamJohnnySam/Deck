@@ -25,6 +25,13 @@ public static partial class YtDlpOutput
     public const string ProgressTemplate = ProgressMark
         + "%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(info.vcodec)s|%(info.playlist_index)s";
 
+    public const string NoVideo = "No video was found on this page.";
+    public const string OnlyBrowsers = "The site only lets a real browser in. Paste the link and choose Detect, then Show the page if it asks you to confirm anything.";
+    public const string Refused = "The site refused, which often means that the stream's address has expired. Detect it again.";
+
+    /// <summary>True for a problem that a browser may not have, so that playing the page can still find the video.</summary>
+    public static bool MayBeDetected(string problem) => problem is NoVideo or OnlyBrowsers or Refused;
+
     public static ToolLine? Read(string line)
     {
         if (line.StartsWith(TitleMark, StringComparison.Ordinal))
@@ -48,15 +55,15 @@ public static partial class YtDlpOutput
         if (Says("DRM"))
             return "This video is copy-protected, so it cannot be downloaded.";
         if (Says("Unsupported URL"))
-            return "No video was found on this page.";
+            return NoVideo;
         if (Says("sign in") || Says("log in") || Says("login required") || Says("--cookies"))
             return "The site asks for a sign-in for this video, which Deck does not do.";
         if (Says("getaddrinfo") || Says("timed out"))
             return "The site could not be reached. Check the internet connection.";
         if (Says("anti-bot"))
-            return "The site only lets a real browser in. Paste the link and choose Detect, then Show the page if it asks you to confirm anything.";
+            return OnlyBrowsers;
         if (Says("HTTP Error 403") || Says("HTTP Error 410"))
-            return "The site refused, which often means that the stream's address has expired. Detect it again.";
+            return Refused;
         return $"{text.Split(". ")[0].TrimEnd('.')}. If other videos fail too, right-click Video downloader and choose Update yt-dlp.";
     }
 

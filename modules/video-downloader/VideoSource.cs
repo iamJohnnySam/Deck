@@ -21,6 +21,10 @@ public sealed record VideoSource(string Link, string? Page = null, string? Title
     [JsonIgnore]
     public bool IsStream => Page is not null;
 
+    /// <summary>True for a page, which a browser can play, and false for the address of a stream or a file.</summary>
+    [JsonIgnore]
+    public bool IsPage => !IsStream && StreamFinder.Find(new(Link, 200, "", 0, null)) is null;
+
     /// <summary>A few characters that tell this link from others, as streams are often all called the same.</summary>
     [JsonIgnore]
     public string Mark => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Link)))[..8].ToLowerInvariant();

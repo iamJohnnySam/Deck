@@ -13,7 +13,7 @@ public sealed class DetectionTests : IDisposable
 
     public void Dispose() => folder.Dispose();
 
-    private Detection New() => new(browser, tool, () => new(null, null), folder.Path);
+    private Detection New() => new(browser, tool, () => new(null, null), folder.Path, ["Best", "720p", "480p", "Sound only"], () => "480p");
 
     [Theory]
     [InlineData("https://a.example/x", "application/vnd.apple.mpegurl; charset=utf-8", 0, true)]
@@ -60,7 +60,7 @@ public sealed class DetectionTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(folder.Path));
 
         (detection.Quality, detection.Name) = (detection.Selected.Qualities[1], " Mine ");
-        var (source, quality) = detection.Chosen!.Value;
+        var (source, quality, _) = detection.Chosen!.Value;
         Assert.Equal((Master, "Mine", "the cookies", "720p"), (source.Link, source.Name, source.Cookies, quality));
     }
 
@@ -74,6 +74,25 @@ public sealed class DetectionTests : IDisposable
         Assert.Equal(("1. The clip", "The clip", Page), (detection.Selected!.Label, detection.Name, detection.Selected.Source.Link));
         Assert.Single(tool.Asked);
         Assert.True(browser.WasStopped);
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/playlist?list=L", 0)]
+    [InlineData("https://www.youtube.com/watch?v=b2&list=L", 2)]
+    public async Task A_playlist_is_offered_whole_and_by_video(string link, int selected)
+    {
+        browser.NeverFinds = true;
+        tool.Answer = """{"title":"Songs","extractor_key":"YoutubeTab","entries":[{"id":"a1","title":"One","url":"https://www.youtube.com/watch?v=a1"},{"id":"b2","title":"Two","url":"https://www.youtube.com/watch?v=b2"},{"id":"c3","title":"[Private video]","url":"https://www.youtube.com/watch?v=c3"}]}""";
+        var detection = New();
+        await detection.DetectAsync(link, true);
+        Assert.Equal(["Whole playlist: Songs (3 videos)", "1. One", "2. Two"], detection.Found.Select(f => f.Label));
+        Assert.Equal((detection.Found[selected], "480p", "Up to 480p", selected > 0), (detection.Selected, detection.Quality!.Name, detection.Quality.Label, detection.HasName));
+        detection.Selected = detection.Found[0];
+        var (source, _, video) = detection.Chosen!.Value;
+        Assert.Equal((link, null, true, 3, true), (source.Link, source.Name, video.IsWhole, video.Count, source.IsPrivate));
+        detection.Selected = detection.Found[1];
+        (source, _, video) = detection.Chosen!.Value;
+        Assert.Equal(("https://www.youtube.com/watch?v=a1", "One", false, true), (source.Link, source.Name, video.IsWhole, source.IsPrivate));
     }
 
     [Fact]

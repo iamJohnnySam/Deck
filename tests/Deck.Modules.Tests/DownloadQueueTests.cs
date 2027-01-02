@@ -61,6 +61,33 @@ public sealed class DownloadQueueTests : IDisposable
         Assert.Equal((DownloadState.Done, false), (item.State, item.HasError));
     }
 
+    [Theory]
+    [InlineData("https://a.example/", "ERROR: Unsupported URL: x", true)]
+    [InlineData("https://a.example/", "ERROR: [generic] Got HTTP Error 403 caused by Cloudflare anti-bot challenge", true)]
+    [InlineData("https://a.example/", "ERROR: This video is DRM protected", false)]
+    [InlineData("https://a.example/", "ERROR: [x] 1: Please log in", false)]
+    [InlineData("https://a.example/v.m3u8", "ERROR: HTTP Error 403: Forbidden", false)]
+    public void Only_a_page_that_a_browser_may_open_is_handed_on(string link, string error, bool isHandedOn)
+    {
+        (tool.Code, tool.Error) = (1, error);
+        var queue = New();
+        List<DownloadItem> handedOn = [];
+        queue.NeedsBrowser += handedOn.Add;
+        var item = queue.Add(new(link), "480p", folder["videos"]);
+        Assert.Equal(isHandedOn ? [item] : [], handedOn);
+        Assert.Equal((DownloadState.Failed, true), (item.State, item.HasError));
+    }
+
+    [Theory]
+    [InlineData(true, "--yes-playlist")]
+    [InlineData(false, "--no-playlist")]
+    public void What_was_detected_is_not_looked_up_again(bool whole, string option)
+    {
+        var item = New().Add(new("https://www.youtube.com/playlist?list=L", Title: "Songs"), "480p", folder["videos"], whole, 3);
+        Assert.Equal((DownloadState.Done, "Songs", 3), (item.State, item.Title, item.Count));
+        Assert.Contains(option, Assert.Single(tool.Asked));
+    }
+
     [Fact]
     public async Task Two_run_at_a_time_and_a_cancelled_one_lets_the_next_go()
     {

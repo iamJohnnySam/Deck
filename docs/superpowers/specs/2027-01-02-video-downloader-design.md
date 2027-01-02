@@ -12,6 +12,8 @@ To replace a separate video downloader program: a download should start from the
 - **Finds videos on a page**, as Video DownloadHelper does (added 2 January 2027). While a page plays a video file or stream, the button counts what it found, and a click lists them to choose from. With nothing found, a click sends the page.
 - **Panel.** A box for a link, a quality (Best, 1080p, 720p, 480p, Sound only) and a list with progress and Cancel, Retry, Play and Show in folder.
 - **Detect** (added 2 January 2027) plays a page out of sight, catches the HLS and DASH streams and video files it asks for, and offers each with the qualities it really has and a file name. "Show the page" brings it into view for one that plays only after a click. A log says what was seen. An .m3u8 or .mpd address is read straight away.
+- **Download turns to Detect** by itself when yt-dlp is refused or finds no video on a page. What is found takes the place of the failed download and keeps the folder that was chosen for it.
+- **Detect lists a playlist**, to save all of it or one video. Its videos are not looked at one by one, so the qualities offered are upper limits.
 - **Failures show the whole message** (added 2 January 2027): the address and what yt-dlp said, with a button to copy it. For an incognito download it is only on screen.
 - **Playlists ask first:** this video, or all of them.
 - **Defaults:** MP4, H.264 where there is a choice, 480p. Sound only is MP3. Quality and folder are settings.

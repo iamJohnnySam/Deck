@@ -3,6 +3,9 @@ using System.Text.RegularExpressions;
 
 namespace Deck.Modules.VideoDownloader;
 
+/// <summary>One video of a playlist.</summary>
+public sealed record PlaylistVideo(string Id, string Title, string Link);
+
 /// <summary>What is at an address, before anything is downloaded.</summary>
 /// <param name="Count">How many videos there are.</param>
 /// <param name="HasMore">True when there are more than were counted.</param>
@@ -41,6 +44,18 @@ public sealed partial record VideoProbe(string Title, int Count, bool HasMore)
             .OrderByDescending(g => g.Key)
             .Select(g => (Size: $"{g.Key:0}p", Speed: g.OrderByDescending(f => Text(f, "vcodec").StartsWith("avc", StringComparison.Ordinal)).ThenByDescending(f => Number(f, "tbr")).Select(f => Number(f, "tbr")).First()))
             .Select(q => new FoundQuality(q.Size, q.Speed > 0 ? $"{q.Size}, {q.Speed / 1000:0.0} Mb/s" : q.Size))];
+    }
+
+    /// <summary>The videos of a playlist, in its order, without those that were taken down or made private.</summary>
+    public static IReadOnlyList<PlaylistVideo> Entries(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return [.. Leaves(document.RootElement).Select(e => new PlaylistVideo(Word(e, "id"), Word(e, "title"), Word(e, "url") is { Length: > 0 } url ? url : Word(e, "webpage_url")))
+            .Where(v => v.Title is not ("" or "[Private video]" or "[Deleted video]") && VideoLink.Read(v.Link) is not null)];
+
+        static string Word(JsonElement item, string name) => item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "";
+        static IEnumerable<JsonElement> Leaves(JsonElement item) => item.TryGetProperty("entries", out var entries) && entries.ValueKind == JsonValueKind.Array
+            ? entries.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object).SelectMany(Leaves) : [item];
     }
 
     /// <summary>True when the address names one video of the playlist, such as a YouTube video opened from a list.</summary>

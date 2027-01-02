@@ -14,14 +14,20 @@ namespace Deck.Modules.VideoDownloader;
 /// <summary>Downloads videos from links, which are typed in its panel or sent by its add-on in Edge.</summary>
 public sealed partial class VideoDownloader : ObservableObject, IDeckApp, IRunningApp
 {
+    /// <summary>A download that has no folder yet.</summary>
+    private sealed record Waiting(VideoSource Source, string Quality, bool? Whole, int Count);
+
     private readonly AppSettings settings;
     private readonly AppCatalog catalog;
     private readonly YtDlpInstaller installer;
     private readonly EdgeAddOn addOn;
     private readonly BrowserLink browser;
     private readonly Dispatcher ui = Dispatcher.CurrentDispatcher;
-    private readonly Queue<(VideoSource Source, string Quality)> toPlace = new();
+    private readonly Queue<Waiting> toPlace = new();
     private bool isPlacing;
+
+    /// <summary>The folder that was already chosen for what Detect found, when it took over from a download.</summary>
+    private string? chosenFolder;
 
     public VideoDownloader(AppDescriptor descriptor, DeckPaths paths, AppCatalog catalog, ToolServices services)
     {
@@ -33,7 +39,7 @@ public sealed partial class VideoDownloader : ObservableObject, IDeckApp, IRunni
         addOn = new(root);
         var tool = new YtDlp(installer.Program);
         static Helpers Helpers() => new(YtDlp.Find("ffmpeg.exe"), YtDlp.Find("node.exe"));
-        Detection = new(new StreamBrowser(root), tool, Helpers, Path.Combine(root, "unfinished"));
+        Detection = new(new StreamBrowser(root), tool, Helpers, Path.Combine(root, "unfinished"), Qualities, () => Quality);
         Queue = new(tool, Helpers, root, action => ui.BeginInvoke(action));
         Queue.Load();
         Queue.Changed += () =>
@@ -42,6 +48,7 @@ public sealed partial class VideoDownloader : ObservableObject, IDeckApp, IRunni
             OnPropertyChanged(nameof(IsEmpty));
         };
         Queue.SavedPrivately += () => Notice = "The incognito download was saved. Nothing about it is kept here.";
+        Queue.NeedsBrowser += DetectInstead;
         browser = new(addOn.Key(), source => Download(source), Greeted);
         addOn.Refresh(BrowserLink.UsualPort);
         settings.Changed += _ => OnPropertyChanged(nameof(Quality));
@@ -119,15 +126,20 @@ public sealed partial class VideoDownloader : ObservableObject, IDeckApp, IRunni
     }
 
     /// <summary>Starts a download. Returns why it could not, in words for the user.</summary>
-    public string? Download(VideoSource source, string? quality = null)
+    private string? Download(VideoSource source)
     {
         if (NotReady is { } missing)
             return missing;
         Notice = "";
-        toPlace.Enqueue((source, quality ?? Quality));
+        Enqueue(new(source, Quality, null, 1));
+        return null;
+    }
+
+    private void Enqueue(Waiting next)
+    {
+        toPlace.Enqueue(next);
         // Later, so that Edge has its answer before the question is on screen.
         ui.BeginInvoke(Place);
-        return null;
     }
 
     /// <summary>What is missing before anything can be downloaded, in words for the user.</summary>
@@ -154,7 +166,7 @@ public sealed partial class VideoDownloader : ObservableObject, IDeckApp, IRunni
             while (toPlace.TryDequeue(out var next))
             {
                 if ((settings.Get<bool>("ask") ? FolderChoice.Ask(next.Source, Folder) : Folder) is { } folder)
-                    Queue.Add(next.Source, next.Quality, folder);
+                    Queue.Add(next.Source, next.Quality, folder, next.Whole, next.Count);
             }
         }
         finally
@@ -189,8 +201,31 @@ public sealed partial class VideoDownloader : ObservableObject, IDeckApp, IRunni
     private async Task DetectAsync()
     {
         Problem = VideoLink.Read(Link) is null ? "Paste the address of a page with a video." : NotReady ?? "";
-        if (Problem.Length == 0)
-            await Detection.DetectAsync(VideoLink.Read(Link)!, IsIncognito);
+        if (Problem.Length > 0 || Detection.IsBusy)
+            return;
+        (chosenFolder, Notice) = (null, "");
+        await Detection.DetectAsync(VideoLink.Read(Link)!, IsIncognito);
+    }
+
+    /// <summary>A browser may be let in where yt-dlp was not. What it finds takes the place of the failed download, which stays when it finds nothing.</summary>
+    private async void DetectInstead(DownloadItem item)
+    {
+        // Something that waits for the user's choice is not replaced.
+        if (Detection.IsBusy || Detection.HasFound)
+            return;
+        (chosenFolder, Notice, item.Detail) = (null, "", "That did not work, so Deck is detecting it instead");
+        await Detection.DetectAsync(item.Source.Link, item.IsPrivate);
+        if (!Detection.HasFound)
+        {
+            if (!item.IsActive)
+                item.Detail = "No video was found, not even by playing the page. If it needs a click first, paste the link, choose Detect, then Show the page.";
+            return;
+        }
+
+        chosenFolder = item.Folder;
+        Notice = $"The direct download did not work, so Deck detected the video. Choose a quality below. It goes to {item.Folder}.";
+        if (!item.IsActive)
+            Queue.Remove(item);
     }
 
     [RelayCommand]
@@ -198,10 +233,15 @@ public sealed partial class VideoDownloader : ObservableObject, IDeckApp, IRunni
     {
         if (Detection.Chosen is not { } chosen)
             return;
-        Problem = Download(chosen.Source, chosen.Quality) ?? "";
+        Problem = NotReady ?? "";
         if (Problem.Length > 0)
             return;
-        Link = "";
+        (Notice, Link) = ("", "");
+        if (chosenFolder is { } folder)
+            Queue.Add(chosen.Source, chosen.Quality, folder, chosen.Video.IsWhole, chosen.Video.Count);
+        else
+            Enqueue(new(chosen.Source, chosen.Quality, chosen.Video.IsWhole, chosen.Video.Count));
+        chosenFolder = null;
         Detection.Clear();
     }
 
