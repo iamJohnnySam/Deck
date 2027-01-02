@@ -1,0 +1,21 @@
+{
+  "manifestVersion": 1,
+  "id": "remote-access",
+  "name": "Remote access",
+  "version": "1.0.0",
+  "author": "iamJohnnySam",
+  "type": "module",
+  "entry": "RemoteAccess.dll",
+  "settings": [
+    {"key": "accept", "label": "Accept connections", "type": "toggle", "default": false, "local": true},
+    {"key": "name", "label": "This PC's name (empty for the computer name)", "type": "text", "default": "", "local": true},
+    {"key": "passphrase", "label": "Passphrase, the same on both PCs", "type": "secret"},
+    {"key": "github-token", "label": "GitHub token with Issues read and write", "type": "secret"},
+    {"key": "repository", "label": "Private GitHub repository, owner/name", "type": "text", "default": ""},
+    {"key": "turn-url", "label": "TURN server, for example turn:relay1.expressturn.com:3478 (only on the PC you connect from)", "type": "text", "default": ""},
+    {"key": "turn-username", "label": "TURN user name", "type": "text", "default": ""},
+    {"key": "turn-password", "label": "TURN password", "type": "secret"},
+    {"key": "shared", "label": "Folders to share, separated by ; (empty shares nothing)", "type": "text", "default": "", "local": true},
+    {"key": "allow-push", "label": "Let the other PC put files in shared folders", "type": "toggle", "default": false, "local": true}
+  ]
+}

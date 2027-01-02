@@ -7,6 +7,7 @@
     <Project Path="modules/auto-clicker/AutoClicker.csproj" />
     <Project Path="modules/mouse-mover/MouseMover.csproj" />
     <Project Path="modules/meeting-minutes/MeetingMinutes.csproj" />
+    <Project Path="modules/remote-access/RemoteAccess.csproj" />
     <Project Path="modules/ssh/Ssh.csproj" />
   </Folder>
   <Folder Name="/tests/">
