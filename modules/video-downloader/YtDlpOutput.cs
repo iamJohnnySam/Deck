@@ -53,6 +53,8 @@ public static partial class YtDlpOutput
             return "The site asks for a sign-in for this video, which Deck does not do.";
         if (Says("getaddrinfo") || Says("timed out"))
             return "The site could not be reached. Check the internet connection.";
+        if (Says("anti-bot"))
+            return "The site only lets a real browser in. Paste the link and choose Detect, then Show the page if it asks you to confirm anything.";
         if (Says("HTTP Error 403") || Says("HTTP Error 410"))
             return "The site refused, which often means that the stream's address has expired. Detect it again.";
         return $"{text.Split(". ")[0].TrimEnd('.')}. If other videos fail too, right-click Video downloader and choose Update yt-dlp.";

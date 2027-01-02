@@ -69,6 +69,9 @@ public class VideoToolTests
     [InlineData("ERROR: [x] abc: This video is DRM protected", "This video is copy-protected, so it cannot be downloaded.")]
     [InlineData("ERROR: [x] abc: Odd thing. Report it", "Odd thing. If other videos fail too, right-click Video downloader and choose Update yt-dlp.")]
     [InlineData("WARNING: nothing much", null)]
+    [InlineData("ERROR: [generic] Got HTTP Error 403 caused by Cloudflare anti-bot challenge; try again with  --extractor-args \"generic:impersonate\"", "The site only lets a real browser in. Paste the link and choose Detect, then Show the page if it asks you to confirm anything.")]
+    [InlineData("ERROR: [youtube] a1: Sign in to confirm you're not a bot. Use --cookies", "The site asks for a sign-in for this video, which Deck does not do.")]
+    [InlineData("ERROR: unable to download video data: HTTP Error 403: Forbidden", "The site refused, which often means that the stream's address has expired. Detect it again.")]
     public void Says_what_went_wrong(string line, string? expected) => Assert.Equal(expected, YtDlpOutput.Problem(line));
 
     [Fact]
