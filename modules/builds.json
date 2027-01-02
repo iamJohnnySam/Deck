@@ -30,22 +30,22 @@
                        "deck":  "0.12.1"
                    },
                    {
-                       "id":  "video-downloader",
-                       "name":  "Video downloader",
-                       "type":  "module",
-                       "version":  "1.0.0",
-                       "deck":  "0.12.1"
-                   },
-                   {
                        "id":  "remote-access",
                        "name":  "Remote access",
                        "type":  "module",
-                       "version":  "1.0.0",
+                       "version":  "1.0.1",
                        "deck":  "0.12.1"
                    },
                    {
                        "id":  "ssh",
                        "name":  "SSH",
+                       "type":  "module",
+                       "version":  "1.0.0",
+                       "deck":  "0.12.1"
+                   },
+                   {
+                       "id":  "video-downloader",
+                       "name":  "Video downloader",
                        "type":  "module",
                        "version":  "1.0.0",
                        "deck":  "0.12.1"
