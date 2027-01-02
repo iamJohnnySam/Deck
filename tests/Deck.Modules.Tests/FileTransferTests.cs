@@ -226,6 +226,40 @@ public sealed class FileTransferTests : IDisposable
         Assert.False(File.Exists(temp["shared/Docs/up.bin.part"]));
     }
 
+    /// <summary>Holds up whoever answers, as a slow write would.</summary>
+    private sealed class SlowChannel : IChannel
+    {
+        public event Action<string>? Received;
+        public ManualResetEventSlim Answering { get; } = new();
+        public volatile bool Busy;
+
+        public Task SendAsync(string json)
+        {
+            Busy = true;
+            Answering.Set();
+            Thread.Sleep(300);
+            Busy = false;
+            return Task.CompletedTask;
+        }
+
+        public void Receive(string json) => Received?.Invoke(json);
+    }
+
+    [Fact]
+    public async Task Closing_while_a_file_arrives_waits_for_the_piece_in_hand_and_leaves_no_file()
+    {
+        var channel = new SlowChannel();
+        var server = new FileServer(SharedFolders.Parse(temp["shared/Docs"]), true, channel, null);
+        var arriving = Task.Run(() => channel.Receive("""{"id":1,"op":"put","path":"Docs/new.bin","size":10}"""));
+        Assert.True(channel.Answering.Wait(5000));
+
+        server.Dispose();
+
+        Assert.False(channel.Busy);
+        await arriving;
+        Assert.False(File.Exists(temp["shared/Docs/new.bin.part"]));
+    }
+
     [Fact]
     public async Task A_push_never_overwrites_a_file_on_the_other_PC()
     {

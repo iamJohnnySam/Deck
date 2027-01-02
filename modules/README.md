@@ -10,6 +10,7 @@ Apps for Deck that are not built into it. Each folder here is one app.
 | [auto-clicker](auto-clicker) | module | Clicks any mouse button, once or twice, from every 10 ms, at the pointer or a fixed point, until you stop it or after a set number. Can pause while you move the mouse. |
 | [meeting-minutes](meeting-minutes) | module | Minutes of a named meeting, with its date and times or the full day: bold, italic, underline, strikethrough, bullets, headings and pictures, saved as a markdown file per meeting. |
 | [mouse-mover](mouse-mover) | module | Moves the pointer a little and back when the PC has not been used for a while, on the days and hours you choose. |
+| [remote-access](remote-access) | module | Browse the folders another PC with Deck shares, and move files between them over an encrypted link. Needs a private GitHub repository for the PCs to find each other. |
 | [ssh](ssh) | module | Saved SSH sessions. Click one and it opens in a window of its own, signed in with its saved password (kept in Windows Credential Manager) or key. Uses Windows' own OpenSSH Client. |
 | [video-downloader](video-downloader) | module | Downloads videos, playlists or only their sound with yt-dlp, from a link or from a button in Edge that finds the videos on a page. |
 | [viewer](viewer) | window | Opens 3D CAD files (STEP, IGES, STL and more), DXF drawings and PDFs, with measuring, section and markup. Runs on modest PCs. |

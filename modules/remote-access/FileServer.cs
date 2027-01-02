@@ -19,6 +19,10 @@ public sealed class FileServer : IDisposable
     private readonly ConcurrentDictionary<long, CancellationTokenSource> sending = new();
     private readonly ConcurrentDictionary<long, Upload> receiving = new();
 
+    // Messages may arrive on another thread than the one that closes this, and a file can be removed only when nothing is writing to it.
+    private readonly Lock handling = new();
+    private bool closed;
+
     public FileServer(SharedFolders folders, bool allowPush, IChannel channel, Log? log)
     {
         (this.folders, this.allowPush, this.channel, this.log) = (folders, allowPush, channel, log);
@@ -44,11 +48,24 @@ public sealed class FileServer : IDisposable
         channel.Received -= OnReceived;
         foreach (var send in sending.Values)
             send.Cancel();
-        foreach (var id in receiving.Keys)
-            Abandon(id);
+        lock (handling)
+        {
+            closed = true;
+            foreach (var id in receiving.Keys)
+                Abandon(id);
+        }
     }
 
     private void OnReceived(string message)
+    {
+        lock (handling)
+        {
+            if (!closed)
+                Handle(message);
+        }
+    }
+
+    private void Handle(string message)
     {
         long id = 0;
         try
