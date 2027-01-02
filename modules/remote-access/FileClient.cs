@@ -89,7 +89,20 @@ public sealed class FileClient
         var stream = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long size = -1;
+
+        // Answers arrive on another thread. The file is closed only between two of them: Windows keeps a file open until a write to it has ended.
+        var file = new Lock();
+        var ended = false;
         Wait(id, answer =>
+        {
+            lock (file)
+            {
+                if (!ended)
+                    Take(answer);
+            }
+        }, e => done.TrySetException(e));
+
+        void Take(JsonObject answer)
         {
             try
             {
@@ -117,7 +130,7 @@ public sealed class FileClient
             {
                 done.TrySetException(e is FormatException ? new RemoteException("The file arrived damaged.") : e);
             }
-        }, e => done.TrySetException(e));
+        }
 
         var finished = false;
         try
@@ -141,7 +154,12 @@ public sealed class FileClient
         finally
         {
             Done(id);
-            await stream.DisposeAsync();
+            lock (file)
+            {
+                ended = true;
+                stream.Dispose();
+            }
+
             if (finished)
                 File.Move(part, toFile, overwrite: false);
             else

@@ -168,6 +168,25 @@ public sealed class FileTransferTests : IDisposable
     }
 
     [Fact]
+    public async Task A_cancelled_pull_ends_only_when_nothing_is_writing_the_file_any_more()
+    {
+        var (client, _) = Connect();
+        using var cancel = new CancellationTokenSource();
+        var writing = false;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            client.PullAsync("Docs/big.bin", temp["here/big.bin"], new Counter(_ =>
+            {
+                Volatile.Write(ref writing, true);
+                cancel.Cancel();
+                Thread.Sleep(300);
+                Volatile.Write(ref writing, false);
+            }), cancel.Token));
+
+        Assert.False(Volatile.Read(ref writing));
+    }
+
+    [Fact]
     public async Task A_pull_never_overwrites_an_existing_file()
     {
         var (client, _) = Connect();
