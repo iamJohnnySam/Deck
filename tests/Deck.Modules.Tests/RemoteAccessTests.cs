@@ -59,4 +59,18 @@ public sealed class RemoteAccessTests : IDisposable
     [InlineData("")]
     public void A_name_from_the_other_PC_cannot_leave_the_folder(string name) =>
         Assert.Equal("The other PC sent a file name that is not allowed.", Assert.Throws<RemoteException>(() => RemoteWindow.FreeName(folder["down"], name)).Message);
+
+    [Fact]
+    public void A_transfer_that_reports_a_change_already_has_the_new_value()
+    {
+        var transfer = new RemoteWindow.Transfer("report.pdf");
+        List<(string State, double Percent)> shown = [];
+        transfer.PropertyChanged += (_, _) => shown.Add((transfer.State, transfer.Percent));
+
+        transfer.State = "Moving";
+        transfer.Percent = 100;
+        transfer.State = "Done";
+
+        Assert.Equal([("Moving", 0), ("Moving", 100), ("Done", 100)], shown);
+    }
 }

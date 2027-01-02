@@ -23,19 +23,16 @@ public sealed class RemoteWindow : Window
 
     private sealed record Pc(int Issue, string Name);
 
-    private sealed class Transfer(string name) : System.ComponentModel.INotifyPropertyChanged
+    /// <summary>One line in the list of transfers.</summary>
+    public sealed class Transfer(string name) : System.ComponentModel.INotifyPropertyChanged
     {
         public string Name { get; } = name;
         public CancellationTokenSource Cancel { get; } = new();
-        public string State { get; set => (field, _) = (value, Raise()); } = "Waiting";
-        public double Percent { get; set => (field, _) = (value, Raise()); }
+        public string State { get; set { field = value; Raise(); } } = "Waiting";
+        public double Percent { get; set { field = value; Raise(); } }
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 
-        private bool Raise()
-        {
-            PropertyChanged?.Invoke(this, new(null));
-            return true;
-        }
+        private void Raise() => PropertyChanged?.Invoke(this, new(null));
     }
 
     public RemoteWindow(RemoteAccess app)
