@@ -8,6 +8,7 @@
     <Project Path="modules/mouse-mover/MouseMover.csproj" />
     <Project Path="modules/video-downloader/VideoDownloader.csproj" />
     <Project Path="modules/meeting-minutes/MeetingMinutes.csproj" />
+    <Project Path="modules/remote-access/RemoteAccess.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Deck.App.Tests/Deck.App.Tests.csproj" />
