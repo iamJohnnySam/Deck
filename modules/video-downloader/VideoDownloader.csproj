@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Module.props" />
+  <PropertyGroup>
+    <AssemblyName>VideoDownloader</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Deck.Modules.VideoDownloader</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- For its code generators. Deck has the library itself. -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- Deck loads a module from memory, where WPF cannot find compiled XAML, so the panel is read as plain XAML. -->
+    <Page Remove="VideoPanel.xaml" />
+    <EmbeddedResource Include="VideoPanel.xaml" LogicalName="VideoPanel.xaml" />
+    <EmbeddedResource Include="edge/*" LogicalName="edge/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

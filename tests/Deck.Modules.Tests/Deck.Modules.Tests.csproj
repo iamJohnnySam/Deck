@@ -17,12 +17,14 @@
     <None Include="../../modules/auto-clicker/deck.json" Link="modules/auto-clicker/deck.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../modules/mouse-mover/deck.json" Link="modules/mouse-mover/deck.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../modules/meeting-minutes/deck.json" Link="modules/meeting-minutes/deck.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../modules/video-downloader/deck.json" Link="modules/video-downloader/deck.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../modules/remote-access/deck.json" Link="modules/remote-access/deck.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../modules/builds.json" Link="modules/builds.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/Deck.App/Deck.App.csproj" />
     <ProjectReference Include="../../modules/auto-clicker/AutoClicker.csproj" />
     <ProjectReference Include="../../modules/mouse-mover/MouseMover.csproj" />
     <ProjectReference Include="../../modules/meeting-minutes/MeetingMinutes.csproj" />
+    <ProjectReference Include="../../modules/video-downloader/VideoDownloader.csproj" />
     <ProjectReference Include="../../modules/remote-access/RemoteAccess.csproj" />
   </ItemGroup>
 </Project>
