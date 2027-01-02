@@ -1,0 +1,15 @@
+{
+  "manifestVersion": 1,
+  "id": "video-downloader",
+  "name": "Video downloader",
+  "version": "1.0.0",
+  "author": "iamJohnnySam",
+  "type": "module",
+  "entry": "VideoDownloader.dll",
+  "actions": [{"id": "folder", "label": "Open the folder for downloads"}, {"id": "browser", "label": "Set up the Edge button"}, {"id": "update", "label": "Update yt-dlp"}],
+  "settings": [
+    {"key": "quality", "label": "Quality", "type": "choice", "default": "480p", "choices": ["Best", "1080p", "720p", "480p", "Sound only"]},
+    {"key": "ask", "label": "Ask where to save each download", "type": "toggle", "default": true},
+    {"key": "folder", "label": "Save in, or start from (empty for Downloads)", "type": "folder", "default": "", "local": true}
+  ]
+}

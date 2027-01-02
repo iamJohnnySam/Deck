@@ -186,7 +186,7 @@ A module is a .NET library that Deck loads into itself. Its panel sits in the to
 
 - **Full trust.** A module runs inside Deck with no limits. When someone adds one, Deck warns them and asks them to agree to "Run inside Deck, with no limits". The modules that come with Deck need no asking.
 - **Built for one Deck.** A module is built against `Deck.dll` and `Deck.Core.dll`, and only that version of Deck loads it. Any other says the module was made for another Deck and leaves it off, while the rest of Deck carries on. Build it again for each release, with the same version (`-p:Version=1.2.3`).
-- **One app.** The library holds one public class that implements `IDeckApp`, with one public constructor. Deck fills each of the constructor's parameters by type, from the app's own `AppDescriptor` (read from `deck.json`) and `ToolServices`. A parameter of any other type keeps the module off.
+- **One app.** The library holds one public class that implements `IDeckApp`, with one public constructor. Deck fills each of the constructor's parameters by type, from the app's own `AppDescriptor` (read from `deck.json`), `ToolServices`, `DeckPaths` and `AppCatalog`, which says when the app is turned off or removed. A parameter of any other type keeps the module off.
 - **Its own files.** Deck reads the library and anything it needs from the module's folder into memory, so the files stay free to be updated or removed while Deck runs. Deck's own libraries are shared: do not bring copies of them.
 
 To build one inside this repository, make a folder in `modules/` with `deck.json` and a project that holds only this:

@@ -10,6 +10,7 @@ Apps for Deck that are not built into it. Each folder here is one app.
 | [auto-clicker](auto-clicker) | module | Clicks any mouse button, once or twice, from every 10 ms, at the pointer or a fixed point, until you stop it or after a set number. Can pause while you move the mouse. |
 | [meeting-minutes](meeting-minutes) | module | Minutes of a named meeting, with its date and times or the full day: bold, italic, underline, strikethrough, bullets, headings and pictures, saved as a markdown file per meeting. |
 | [mouse-mover](mouse-mover) | module | Moves the pointer a little and back when the PC has not been used for a while, on the days and hours you choose. |
+| [video-downloader](video-downloader) | module | Downloads videos, playlists or only their sound with yt-dlp, from a link or from a button in Edge that finds the videos on a page. |
 | [viewer](viewer) | window | Opens 3D CAD files (STEP, IGES, STL and more), DXF drawings and PDFs, with measuring, section and markup. Runs on modest PCs. |
 
 ## Versions and updates
@@ -26,4 +27,4 @@ With no arguments it records the modules that come with Deck. An app that is not
 
 `Deck.exe --add <zip, folder or app id>` opens the add review in the running Deck, which is how someone else, or an AI, can add an app for you. An id is looked up in the builds lists.
 
-The modules are built with Deck (`dotnet build Deck.slnx`) and their tests are in `tests/Deck.Modules.Tests`. The other apps have a `README.md` saying how to build them. [Build an app](../docs/BUILD_AN_APP.md) covers how each type talks to Deck.
+The modules are built with Deck (`dotnet build Deck.slnx`) and their tests are in `tests/Deck.Modules.Tests`. The Edge add-on's are run with `node --test "modules/video-downloader/test/*.test.mjs"`. The other apps have a `README.md` saying how to build them. [Build an app](../docs/BUILD_AN_APP.md) covers how each type talks to Deck.

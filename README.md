@@ -28,6 +28,7 @@ Deck works on 64-bit Windows 11, and Windows 10 from version 1809. It starts wit
 - **Reminders** once or repeating, with snooze. Any you missed while the PC was off are waiting when Deck next starts.
 - **Auto clicker.** A module that comes with Deck. Any mouse button, once or twice, from every 10 ms, at the pointer or a fixed point, until you stop it or after a set number. It can pause while you move the mouse.
 - **Meeting minutes.** A module that comes with Deck. Name a meeting, give its date and times or the full day, and take minutes with styles, bullets, headings and pictures. Each meeting is a markdown file.
+- **Video downloader.** A module that comes with Deck. Paste a link, or press its button in Edge, which finds the videos on a page. Choose the quality and where to save, take a whole playlist or only its sound, or download incognito so that Deck keeps no record. It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), which Deck gets when you ask, and [FFmpeg](https://ffmpeg.org).
 - **Mouse mover.** A module that comes with Deck. Moves the pointer a little and back when the PC has not been used for a while. Choose the wait, movement, days and hours. It lets go as soon as you take the mouse.
 - **One shortcut stops both:** Ctrl+Alt+S, which you can change. Neither starts without it, and both stop when Windows locks.
 - **Apps you can add.** Make one yourself, or ask any AI to make one with [this guide](docs/BUILD_AN_APP.md). You see what an app asks for before it is added.
@@ -67,7 +68,7 @@ A note's repository name and any issue you have not sent yet are part of the not
 
 ## Privacy
 
-Deck has no accounts, no advertising and no tracking. By itself it reaches the internet for three things: to look for a new version on GitHub, to read the issues of repositories that you put in a note, which includes keeping you signed in there, and to get the weather from [Open-Meteo](https://open-meteo.com/) once you choose a place, which sends that place to about a kilometre. Added apps say first which addresses they want.
+Deck has no accounts, no advertising and no tracking. By itself it reaches the internet for three things: to look for a new version on GitHub, to read the issues of repositories that you put in a note, which includes keeping you signed in there, and to get the weather from [Open-Meteo](https://open-meteo.com/) once you choose a place, which sends that place to about a kilometre. The video downloader reaches GitHub to get yt-dlp, and the sites you download from, when you ask it to; its add-on for Edge talks only to Deck on your PC. Added apps say first which addresses they want.
 
 ## Where your files are
 
@@ -80,6 +81,7 @@ Deck has no accounts, no advertising and no tracking. By itself it reaches the i
 | Your GitHub token | Windows Credential Manager, on this PC only. Deck sends it only to GitHub: `api.github.com`, and `github.com` to renew a sign-in made with the browser |
 | The last issues seen in each repository, for when you are offline | `%LOCALAPPDATA%\Deck\github`, on this PC only |
 | Where each note sits on screen | `%LOCALAPPDATA%\Deck\notes-layout.json`, on this PC only |
+| yt-dlp, the list of downloads (never incognito ones) and the add-on for Edge | `%LOCALAPPDATA%\Deck\video-downloader`, on this PC only |
 | Logs | `%LOCALAPPDATA%\Deck\logs` |
 
 If two PCs change the same note, Deck keeps both as notes. For other files it keeps both versions in the save folder. If a settings file is damaged, Deck puts it aside and starts with defaults.

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Download with Deck",
+  "version": "1.0.0",
+  "description": "Finds the videos on a page and sends the one you choose to the Video downloader in Deck, on this PC.",
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
+  "action": { "default_title": "Download with Deck", "default_icon": { "16": "icon16.png", "32": "icon32.png" } },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["contextMenus", "scripting", "storage", "tabs", "webRequest"],
+  "host_permissions": ["<all_urls>"]
+}
